@@ -1,8 +1,11 @@
 package com.ldlywt.hkbuseta.ui
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -57,6 +60,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.core.content.ContextCompat
 import com.ldlywt.hkbuseta.MainViewModel
 import com.ldlywt.hkbuseta.R
 import com.ldlywt.hkbuseta.data.AddressResult
@@ -89,6 +93,7 @@ fun PlanScreen(
     db: Repository.Database,
     lang: DataLanguage,
     location: Location?,
+    onRefreshLocation: () -> Unit,
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -255,6 +260,7 @@ fun PlanScreen(
             db = db,
             lang = lang,
             location = location,
+            onRefreshLocation = onRefreshLocation,
             onDismiss = { pickingFrom = null },
             onPick = { point ->
                 if (pickingFrom == true) {
@@ -419,11 +425,75 @@ fun PlanPointPickerDialog(
     db: Repository.Database,
     lang: DataLanguage,
     location: Location?,
+    onRefreshLocation: () -> Unit,
     onDismiss: () -> Unit,
     onPick: (PlanPoint) -> Unit,
 ) {
     val palette = LocalPalette.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val myLocationLabel = stringResource(R.string.use_my_location)
+    val permissionDeniedText = stringResource(R.string.location_permission_denied)
+    val locationFailedText = stringResource(R.string.location_failed)
+    // True after tapping "Use my location" while no fix is available yet:
+    // pick automatically once a location arrives, toast if it never does.
+    var pendingMyLocation by remember { mutableStateOf(false) }
+
+    fun pickMyLocation(loc: Location) {
+        pendingMyLocation = false
+        onPick(PlanPoint(myLocationLabel, loc.latitude, loc.longitude))
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { grants ->
+        if (grants.values.any { it }) {
+            onRefreshLocation()
+        } else {
+            pendingMyLocation = false
+            Toast.makeText(context, permissionDeniedText, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun onUseMyLocation() {
+        val loc = location
+        if (loc != null) {
+            pickMyLocation(loc)
+            return
+        }
+        pendingMyLocation = true
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            onRefreshLocation()
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        }
+    }
+
+    LaunchedEffect(location, pendingMyLocation) {
+        if (pendingMyLocation && location != null) pickMyLocation(location)
+    }
+    LaunchedEffect(pendingMyLocation) {
+        if (pendingMyLocation) {
+            kotlinx.coroutines.delay(10_000)
+            if (pendingMyLocation) {
+                pendingMyLocation = false
+                Toast.makeText(context, locationFailedText, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var addresses by remember { mutableStateOf<List<AddressResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
@@ -472,26 +542,32 @@ fun PlanPointPickerDialog(
                     onValueChange = { query = it },
                     hint = stringResource(R.string.address_search_hint),
                 )
-                if (location != null) {
-                    Spacer(Modifier.height(10.dp))
-                    AppCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            onPick(
-                                PlanPoint(
-                                    label = "◎",
-                                    lat = location.latitude,
-                                    lng = location.longitude,
-                                ),
-                            )
-                        },
-                    ) {
+                Spacer(Modifier.height(10.dp))
+                AppCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onUseMyLocation() },
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "◎ ${stringResource(R.string.use_my_location)}",
                             color = palette.accent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
                         )
+                        if (pendingMyLocation) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                color = palette.accent,
+                                strokeWidth = 2.dp,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(R.string.locating),
+                                color = palette.sub,
+                                fontSize = 12.sp,
+                            )
+                        }
                     }
                 }
                 if (searching) {
@@ -588,7 +664,6 @@ fun SettingsScreen(
     onLanguageChanged: () -> Unit,
     onBack: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
-    onOpenEmotion: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
     onOpenDonate: () -> Unit = {},
 ) {
@@ -654,21 +729,7 @@ fun SettingsScreen(
                     .padding(top = 8.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(38.dp)
-                        .clip(CircleShape)
-                        .background(palette.card)
-                        .clickable { onBack() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        AppIcons.Back,
-                        contentDescription = stringResource(R.string.back),
-                        tint = palette.ink,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                BackButton(onBack)
                 Spacer(Modifier.width(12.dp))
                 Text(
                     stringResource(R.string.tab_settings),
@@ -850,11 +911,6 @@ fun SettingsScreen(
                     SettingActionRow(
                         title = stringResource(R.string.notices),
                         onClick = onOpenNotices,
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.emotion),
-                        onClick = onOpenEmotion,
                     )
                     DividerLine()
                     SettingActionRow(

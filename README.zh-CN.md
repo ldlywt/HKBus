@@ -49,7 +49,7 @@
 
 **点对点规划** — 直达 + 最多两次换乘（步行半径 500 米）· 起点/终点可选车站、地址搜索（地政总署）或我的位置 · 总时长、车费、步行距离和每段路线一目了然
 
-**更多** — 服务通告、运输署特别交通消息 · 与网页版相同的心情打卡（本地记录与历史）· 数据导入/导出与网页版相同字段的 JSON（文件/剪贴板）· 设置：语言、主题色、深色模式、省电模式、月台模式、数字键盘顺序、营办商排序、字体大小、附近范围、震动
+**更多** — 服务通告、运输署特别交通消息· 数据导入/导出与网页版相同字段的 JSON（文件/剪贴板）· 设置：语言、主题色、深色模式、省电模式、月台模式、数字键盘顺序、营办商排序、字体大小、附近范围、震动
 
 纯网页专属功能不移植：Cookie 同意、Google Analytics、PWA 安装、SEO、网页版导出链接的 LZUTF8 压缩格式（Android 用同一份 JSON 明文导入/导出）。
 
@@ -83,9 +83,9 @@ HKBus 免费、无广告，所有功能都免费开放。如果它帮到了你�
 
 <a href="https://ko-fi.com/ldlywt"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Support me on Ko-fi" height="36" /></a>
 
-也可以扫微信收款码，金额随意：
+也可以扫微信或支付宝收款码，金额随意：
 
-<img src="docs/images/wechat-pay.svg" alt="微信收款码" width="220" />
+<img src="docs/images/wechat-pay.svg" alt="微信收款码" width="220" /> <img src="docs/images/alipay.svg" alt="支付宝收款码" width="220" />
 
 ## 🙏 感谢
 

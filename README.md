@@ -49,7 +49,7 @@ Five bottom tabs — **Home, Favourites, Search, Stops, Plan** — with Settings
 
 **Journey planning** — Direct routes plus up to two transfers (500 m walking radius) · Start/end by stop, address search (Lands Department) or your location · Total time, fare, walking distance and every leg spelled out
 
-**More** — Service notices and Transport Department special traffic news · Emotion check-in with local history, same as the web version · Import/export your data as JSON with the same fields as the web version (file or clipboard) · Settings for language, accent colour, dark mode, energy-saving mode, platform mode, keypad order, operator sorting, font size, nearby range and vibration
+**More** — Service notices and Transport Department special traffic news · Import/export your data as JSON with the same fields as the web version (file or clipboard) · Settings for language, accent colour, dark mode, energy-saving mode, platform mode, keypad order, operator sorting, font size, nearby range and vibration
 
 Web-only features are intentionally not ported: cookie consent, Google Analytics, PWA install, SEO, and the web version's LZUTF8-compressed export links (Android imports/exports the same JSON in plain text).
 
@@ -83,9 +83,9 @@ HKBus is free and ad-free, and every feature is free. If it helps your daily com
 
 <a href="https://ko-fi.com/ldlywt"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Support me on Ko-fi" height="36" /></a>
 
-Or scan the WeChat Pay code (any amount):
+Or scan the WeChat Pay or Alipay code (any amount):
 
-<img src="docs/images/wechat-pay.svg" alt="WeChat Pay code" width="220" />
+<img src="docs/images/wechat-pay.svg" alt="WeChat Pay code" width="220" /> <img src="docs/images/alipay.svg" alt="Alipay code" width="220" />
 
 ## 🙏 Acknowledgements
 

@@ -219,12 +219,3 @@ data class AddressResult(
     }
 }
 
-/** Emotion check-in record (web Emotion page, stored locally only). */
-@kotlinx.serialization.Serializable
-data class EmotionCheckIn(
-    val ts: Long,
-    val happiness: Int = 0,
-    val moodScene: String = "",
-    val gratitudeObj: String = "",
-    val gratitudeCnt: Int = 0,
-)

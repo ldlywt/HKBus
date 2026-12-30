@@ -9,7 +9,6 @@ import com.ldlywt.hkbuseta.data.AppLanguage
 import com.ldlywt.hkbuseta.data.BusSortOrder
 import com.ldlywt.hkbuseta.data.DataLanguage
 import com.ldlywt.hkbuseta.data.DarkMode
-import com.ldlywt.hkbuseta.data.EmotionCheckIn
 import com.ldlywt.hkbuseta.data.EtaFormat
 import com.ldlywt.hkbuseta.data.EtaState
 import com.ldlywt.hkbuseta.data.MergedStop
@@ -96,10 +95,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _searchHistory = MutableStateFlow(prefs.routeSearchHistory)
     val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
-
-    private val _emotionCheckIns = MutableStateFlow(prefs.emotionCheckIns)
-    val emotionCheckIns: StateFlow<List<EmotionCheckIn>> =
-        _emotionCheckIns.asStateFlow()
 
     /** ETA cache keyed by "routeKey|co|seq", entries expire after 60s. */
     private val _etaCache = MutableStateFlow<Map<String, EtaState>>(emptyMap())
@@ -385,22 +380,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() {
         prefs.routeSearchHistory = emptyList()
         _searchHistory.value = emptyList()
-    }
-
-    // --------------------------------------------------------------- emotion
-
-    fun addEmotionCheckIn(checkIn: EmotionCheckIn) {
-        val next = _emotionCheckIns.value + checkIn
-        prefs.emotionCheckIns = next
-        _emotionCheckIns.value = next
-    }
-
-    fun updateLastEmotionGratitude(count: Int) {
-        val current = _emotionCheckIns.value
-        if (current.isEmpty()) return
-        val next = current.dropLast(1) + current.last().copy(gratitudeCnt = count)
-        prefs.emotionCheckIns = next
-        _emotionCheckIns.value = next
     }
 
     // ---------------------------------------------------------- import/export

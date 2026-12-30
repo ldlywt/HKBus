@@ -7,7 +7,7 @@ import kotlinx.serialization.encodeToString
 /**
  * Persistence with SharedPreferences. Values are read synchronously in
  * MainActivity.attachBaseContext for the language override, which
- * SharedPreferences supports well. Collections / emotion records are
+ * SharedPreferences supports well. Collections are
  * stored as JSON via Kotlinx Serialization.
  *
  * Field names for export/import follow the web version (savedStops,
@@ -133,17 +133,6 @@ class Prefs(context: Context) {
         get() = decodeStringList(sp.getString("routeSearchHistory", null))
         set(value) = sp.edit()
             .putString("routeSearchHistory", Network.json.encodeToString(value)).apply()
-
-    /** Emotion check-ins, newest last. */
-    var emotionCheckIns: List<EmotionCheckIn>
-        get() {
-            val raw = sp.getString("emotionCheckIns", null) ?: return emptyList()
-            return runCatching {
-                Network.json.decodeFromString<List<EmotionCheckIn>>(raw)
-            }.getOrDefault(emptyList())
-        }
-        set(value) = sp.edit()
-            .putString("emotionCheckIns", Network.json.encodeToString(value)).apply()
 
     private fun decodeStringList(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()

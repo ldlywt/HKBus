@@ -77,7 +77,6 @@ sealed interface Destination {
     data class RouteDetail(val route: RouteEntry, val co: String, val seq: Int) : Destination
     data class StopDetail(val stop: MergedStop) : Destination
     data object Notice : Destination
-    data object Emotion : Destination
     data object Collections : Destination
     data object Settings : Destination
     data object Donate : Destination
@@ -207,7 +206,15 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                 .fillMaxSize()
                 .background(palette.bg),
         ) {
-            TopBar(onSettings = { destPage = "settings" })
+            val destinationOpen = destRouteKey != null || destStopId != null ||
+                destPage != null
+            if (destinationOpen) {
+                // Secondary pages go straight to their own back button +
+                // title header; no brand top bar above them.
+                Spacer(Modifier.statusBarsPadding().height(6.dp))
+            } else {
+                TopBar(onSettings = { destPage = "settings" })
+            }
             Box(Modifier.weight(1f)) {
                 when (val state = dbState) {
                     is DbState.Loading -> Box(
@@ -267,7 +274,6 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 Destination.RouteDetail(destRoute, destCo, destSeq)
                             destStop != null -> Destination.StopDetail(destStop)
                             destPage == "notice" -> Destination.Notice
-                            destPage == "emotion" -> Destination.Emotion
                             destPage == "collections" -> Destination.Collections
                             destPage == "settings" -> Destination.Settings
                             destPage == "donate" -> Destination.Donate
@@ -342,16 +348,11 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     lang = lang,
                                     onBack = { clearDestination() },
                                 )
-                                Destination.Emotion -> EmotionScreen(
-                                    vm = vm,
-                                    onBack = { clearDestination() },
-                                )
                                 Destination.Settings -> SettingsScreen(
                                     vm,
                                     onLanguageChanged,
                                     onBack = { clearDestination() },
                                     onOpenNotices = { destPage = "notice" },
-                                    onOpenEmotion = { destPage = "emotion" },
                                     onOpenCollections = { destPage = "collections" },
                                     onOpenDonate = { destPage = "donate" },
                                 )
@@ -397,7 +398,12 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         onOpenStop = { destStopId = it.id; destRouteKey = null },
                                     )
                                     Tab.PLAN -> PlanScreen(
-                                        vm, db, lang, location, openRoute,
+                                        vm = vm,
+                                        db = db,
+                                        lang = lang,
+                                        location = location,
+                                        onRefreshLocation = { refreshLocation() },
+                                        onOpenRoute = openRoute,
                                     )
                                 }
                                 else -> Unit
