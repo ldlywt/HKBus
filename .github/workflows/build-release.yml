@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -84,10 +86,64 @@ jobs:
             android/app/build/outputs/apk/release/app-armeabi-v7a-release.apk
           if-no-files-found: error
 
+      - name: Generate bilingual release notes
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          if [ -n "$PREV_TAG" ]; then
+            CHANGES="$(git log --pretty=format:'- %s (%h)' "${PREV_TAG}..${TAG}")"
+          else
+            CHANGES="$(git log --pretty=format:'- %s (%h)' -n 20 "${TAG}")"
+          fi
+          if [ -z "$CHANGES" ]; then
+            CHANGES_ZH="- 常规维护与构建优化"
+            CHANGES_EN="- Maintenance and build improvements"
+          else
+            CHANGES_ZH="$CHANGES"
+            CHANGES_EN="$CHANGES"
+          fi
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## 中文
+
+          HkBus ${TAG} 正式版已发布，支持香港巴士、专线小巴、轻铁、港铁与渡轮到站预报。免费、开源。
+
+          ### 更新内容
+
+          ${CHANGES_ZH}
+
+          ### 下载安装
+
+          - \`app-universal-release.apk\`：通用包（arm64 + armeabi-v7a），适合大多数设备
+          - \`app-arm64-v8a-release.apk\`：64 位 ARM 专用，体积更小
+          - \`app-armeabi-v7a-release.apk\`：32 位 ARM 专用，体积更小
+          - 系统要求：Android 8.0 及以上；安装包已使用发布密钥签名
+          - 安装时如提示「未知来源应用」，请允许浏览器或文件管理器安装；若此前安装过不同签名的测试版，请先卸载旧版
+
+          ---
+
+          ## English
+
+          HkBus ${TAG} is out — a free, open-source native Android app for Hong Kong bus, green minibus, Light Rail, MTR and ferry arrival times.
+
+          ### What's Changed
+
+          ${CHANGES_EN}
+
+          ### Downloads & Installation
+
+          - \`app-universal-release.apk\`: universal build (arm64 + armeabi-v7a), recommended for most devices
+          - \`app-arm64-v8a-release.apk\`: 64-bit ARM only, smaller download
+          - \`app-armeabi-v7a-release.apk\`: 32-bit ARM only, smaller download
+          - Requires Android 8.0+; all APKs are signed with the release key
+          - Allow installation from unknown sources when prompted; uninstall any previous build signed with a different key before installing
+          EOF
+
       - name: Publish GitHub Release for tags
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          body_path: ${{ runner.temp }}/release-notes.md
           files: |
             android/app/build/outputs/apk/release/app-universal-release.apk
             android/app/build/outputs/apk/release/app-arm64-v8a-release.apk
