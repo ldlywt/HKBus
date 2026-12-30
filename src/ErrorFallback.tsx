@@ -56,9 +56,9 @@ const ErrorFallback = ({ error }: FallbackProps) => {
   return (
     <div style={{ color: "#fff", fontSize: 18 }}>
       <span>
-        Sorry there is an error. Would you like to report it to the{" "}
-        <a className="tg" href="https://t.me/+T245uB32DeNlNjJl">
-          Telegram group
+        Sorry there is an error. Would you like to report it on the{" "}
+        <a href="https://github.com/ldlywt/hk-independent-bus-eta/issues">
+          source repository Issues page
         </a>
         ?
       </span>

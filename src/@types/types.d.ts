@@ -30,11 +30,11 @@ export interface SharingEntry {
 
 declare global {
   interface Window {
-    /** Injected by hkbus.app app webview
+    /** Injected by the native app webview
      * @since Dec 2024
      */
     systemColorSchemeCallbacks?: Function[];
-    /** Injected by hkbus.app app webview
+    /** Injected by the native app webview
      * @since Dec 2024
      * @see https://reactnative.dev/docs/usecolorscheme
      */

@@ -66,13 +66,8 @@ const resources = {
       包括鎖定和常用報時: "Includes saved and commonly used ETA",
       交通資料來源: "ETA Data Source",
       開放數據平台: "DATA.GOV.HK",
-      捐款支持: "Donate",
       複製應用程式鏈結: "Copy App URL",
       經不同媒介分享給親友: "Share it!",
-      "Telegram 交流區": "Telegram Group",
-      歡迎意見及技術交流: "Comments & technology sharing are welcomed",
-      統計數據彙整: "Data Aggregation",
-      "整理從 Google 收集的數據": "Data collected from Google",
       車費: "Fare",
       假日車費: "Holiday fare",
       樂悠車費: "JoyYou fare",
@@ -82,7 +77,7 @@ const resources = {
       "route-board-page-description":
         "Simple & clean route searching interface to search over 1800 routes and 8800 stops among Kowloon Motor Bus Co. (KMB), Long Win Bus (LWB), CityBus (CTB), New Lantao Bus (NLB) and Green Minibus (GMB), covering Hong Kong Island, Kowloon, New Territories and Lantau Island - HK Bus ETA App",
       "setting-page-description":
-        "Update the database, clean up usage record, check out the source code, join the telegram group and donate - HK Bus ETA App",
+        "Update the database, clean up usage records and check out the source code - HK Bus ETA",
       "route-search-page-description":
         "Point-to-Point route search across Kowloon Motor Bus Co. (KMB), Long Win Bus (LWB), CityBus (CTB), New Lantao Bus (NLB), Green Minibus (GMB) - HK Bus ETA App",
       圖示來源: "Icons from",
@@ -110,7 +105,6 @@ const resources = {
       車程: "Journey Time",
       開啟地圖功能: "Map - ON",
       關閉地圖功能: "Map - OFF",
-      圖標來源: "Logo Designer",
       找不到合適的巴士路線: "No available routes found",
       "用 Safari 開": "Open this website with Safari",
       分享: "Share",
@@ -199,7 +193,6 @@ const resources = {
       自訂搜尋範圍: "Custom Search Range",
       確定: "Confirm",
       "現在 / 預設位置": "Current / Default Location",
-      智能手錶應用程式: "Smart Watch App",
       到站了: "Arrived!",
       終點站: "End of Line",
       即將抵達: "Arriving",
@@ -214,7 +207,6 @@ const resources = {
       ISL: "Island Line",
       KTL: "Kwun Tong Line",
       DRL: "Disneyland Resort Line",
-      "支援 WearOS 及 WatchOS 平台": "Support WearOS & WatchOS",
       地圖資源: "Map Resources",
       同感心: "Empathy",
       語言: "Language",
@@ -251,7 +243,7 @@ const resources = {
       "route-board-page-description":
         "透過簡潔清晣的搜尋介面，輕鬆查找九巴、龍運、城巴、新大嶼山巴士、專線小巴合共超過 1800 條巴士路線，8800 個車站，路線覆蓋港島、九龍、新界、大嶼山 - 巴士到站預報 App",
       "setting-page-description":
-        "重置巴士路線資料，刪除使用記錄，查看原始碼，加入 Telegram 交流群組，亦可捐款支持 - 巴士到站預報 App",
+        "重置巴士路線資料，刪除使用記錄，查看原始碼 - 巴士到站",
       "route-search-page-description":
         "點對點搜尋可行巴士線，合理步距下，橫誇九巴、龍運、城巴、新大嶼山巴士、專線小巴的巴士線 - 巴士到站預報 App",
       "Route Search header": "點對點巴士路線搜尋",
@@ -276,8 +268,8 @@ const resources = {
       "tap-here-to-search-all-routes":
         "<TapHereLink>按此</TapHereLink>以搜尋「全部」路綫",
       "Source code": "原始碼",
-      "We'd like to set analytics cookies that help us improve hkbus.app by measuring how you use it.":
-        "我們希望設置 cookie，了解你如何使用 hkbus.app 來幫助我們改進。",
+      "We'd like to set analytics cookies that help us improve this app by measuring how you use it.":
+        "我們希望設置 cookie，了解你如何使用本應用來幫助我們改進。",
       Accept: "好的",
       Reject: "不要",
       Collections: "收藏",
@@ -412,13 +404,8 @@ const resources = {
       包括鎖定和常用報時: "包括锁定和常用报时",
       交通資料來源: "交通资料来源",
       開放數據平台: "开放数据平台",
-      捐款支持: "捐款支持",
       複製應用程式鏈結: "复制应用程式链结",
       經不同媒介分享給親友: "经不同媒介分享给亲友",
-      "Telegram 交流區": "Telegram 交流区",
-      歡迎意見及技術交流: "欢迎意见及技术交流",
-      統計數據彙整: "统计数据汇整",
-      "整理從 Google 收集的數據": "整理从 Google 收集的数据",
       車費: "车费",
       假日車費: "假日车费",
       樂悠車費: "乐悠车费",
@@ -428,7 +415,7 @@ const resources = {
       "route-board-page-description":
         "透过简洁清晣的搜寻介面，轻松查找九巴、龙运、城巴、新大屿山巴士、专线小巴合共超过 1800 条巴士路线，8800 个车站，路线覆盖港岛、九龙、新界、大屿山 - 巴士到站预报 App",
       "setting-page-description":
-        "重置巴士路线资料，删除使用记录，查看原始码，加入 Telegram 交流群组，亦可捐款支持 - 巴士到站预报 App",
+        "重置巴士路线资料，删除使用记录，查看源代码 - 巴士到站",
       "route-search-page-description":
         "点对点搜寻可行巴士线，合理步距下，横夸九巴、龙运、城巴、新大屿山巴士、专线小巴的巴士线 - 巴士到站预报 App",
       圖示來源: "图示来源",
@@ -456,7 +443,6 @@ const resources = {
       車程: "车程",
       開啟地圖功能: "开启地图功能",
       關閉地圖功能: "关闭地图功能",
-      圖標來源: "图标来源",
       找不到合適的巴士路線: "找不到合适的巴士路线",
       "用 Safari 開": "用 Safari 开",
       分享: "分享",
@@ -545,7 +531,6 @@ const resources = {
       自訂搜尋範圍: "自订搜寻范围",
       確定: "确定",
       "現在 / 預設位置": "现在 / 预设位置",
-      智能手錶應用程式: "智能手表应用程式",
       到站了: "到站了",
       終點站: "终点站",
       即將抵達: "即将抵达",
@@ -560,7 +545,6 @@ const resources = {
       ISL: "港岛线",
       KTL: "观塘线",
       DRL: "迪士尼线",
-      "支援 WearOS 及 WatchOS 平台": "支援 WearOS 及 WatchOS 平台",
       地圖資源: "地图资源",
       同感心: "同感心",
       語言: "语言",
@@ -579,8 +563,8 @@ const resources = {
       "KMB first": "九巴优先",
       "CTB first": "城巴优先",
       "Source code": "原始码",
-      "We'd like to set analytics cookies that help us improve hkbus.app by measuring how you use it.":
-        "我们希望设置 cookie，了解你如何使用 hkbus.app 来帮助我们改进。",
+      "We'd like to set analytics cookies that help us improve this app by measuring how you use it.":
+        "我们希望设置 cookie，了解你如何使用本应用来帮助我们改进。",
       Accept: "好的",
       Reject: "不要",
       Collections: "收藏",

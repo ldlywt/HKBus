@@ -1,101 +1,54 @@
-import {
-  Avatar,
-  List,
-  ListItemAvatar,
-  ListItemButton,
-  ListItemText,
-  Paper,
-  SxProps,
-  Theme,
-  Typography,
-} from "@mui/material";
-import { useTranslation } from "react-i18next";
-import {
-  Telegram as TelegramIcon,
-  Email as EmailIcon,
-  Twitter as TwitterIcon,
-  Instagram as InstagramIcon,
-} from "@mui/icons-material";
+import { Link, Typography } from "@mui/material";
+import PlaceholderNotice, {
+  type PlaceholderCopy,
+} from "../components/PlaceholderNotice";
+import useLanguage from "../hooks/useTranslation";
+
+const copy: PlaceholderCopy = {
+  "zh-hans": {
+    title: "协助与支持",
+    paragraphs: [
+      "本页内容待补充，联系方式待公布。",
+      "本应用基于开源项目 hk-independent-bus-eta 二次开发，遵循 GPL-3.0 协议；到站与路线数据来自公开数据来源。",
+    ],
+  },
+  zh: {
+    title: "協助與支援",
+    paragraphs: [
+      "本頁內容待補充，聯絡方式待公布。",
+      "本應用基於開源項目 hk-independent-bus-eta 二次開發，遵循 GPL-3.0 協議；到站與路線數據來自公開數據來源。",
+    ],
+  },
+  en: {
+    title: "Support",
+    paragraphs: [
+      "This page is a placeholder. Contact details to be announced.",
+      "This app is a derivative work of the open-source project hk-independent-bus-eta, licensed under GPL-3.0. Arrival and route data come from public data sources.",
+    ],
+  },
+};
+
+const issueLinkText = {
+  "zh-hans": "如需反馈问题，可先通过源码仓库的 Issues 提交。",
+  zh: "如需回報問題，可先透過源碼倉庫的 Issues 提交。",
+  en: "To report an issue, you can use the Issues page of the source repository for now.",
+};
 
 const Support = () => {
-  const { t } = useTranslation();
-
+  const language = useLanguage();
   return (
-    <Paper sx={paperSx} square elevation={0}>
-      <List sx={{ py: 0 }}>
-        <ListItemButton
-          component="a"
-          href="https://t.me/+T245uB32DeNlNjJl"
+    <PlaceholderNotice copy={copy}>
+      <Typography variant="body1" sx={{ lineHeight: 1.8, mt: 1.5 }}>
+        <Link
+          href="https://github.com/ldlywt/hk-independent-bus-eta/issues"
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
         >
-          <ListItemAvatar>
-            <Avatar>
-              <TelegramIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText
-            primary={t("Telegram 交流區")}
-            secondary={"https://t.me/+T245uB32DeNlNjJl"}
-          />
-        </ListItemButton>
-        <ListItemButton
-          component="a"
-          href="mailto:info@hkbus.app"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ListItemAvatar>
-            <Avatar>
-              <EmailIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText primary={t("Email")} secondary={"info@hkbus.app"} />
-        </ListItemButton>
-        <ListItemButton
-          component="a"
-          href="https://instagram.com/hkbus.app"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ListItemAvatar>
-            <Avatar>
-              <InstagramIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText primary={t("Instagram")} secondary={"@hkbus.app"} />
-        </ListItemButton>
-        <ListItemButton
-          component="a"
-          href="https://twitter.com/hkbusApp"
-          target="_blank"
-          rel="noreferrer"
-        >
-          <ListItemAvatar>
-            <Avatar>
-              <TwitterIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText primary={t("Twitter")} secondary={"@hkbus.app"} />
-        </ListItemButton>
-      </List>
-      <Typography variant="body1">{t("歡迎意見及技術交流")}</Typography>
-    </Paper>
+          {issueLinkText[language] ?? issueLinkText.zh}
+        </Link>
+      </Typography>
+    </PlaceholderNotice>
   );
 };
 
 export default Support;
-
-const paperSx: SxProps<Theme> = {
-  background: (theme) => theme.palette.background.default,
-  textAlign: "center",
-  display: "flex",
-  flexDirection: "column",
-  overflow: "auto",
-  width: "100%",
-  flex: 1,
-  gap: 5,
-  "& .MuiAvatar-colorDefault": {
-    color: (t) => t.palette.background.default,
-  },
-};

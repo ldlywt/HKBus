@@ -10,7 +10,6 @@ import {
 } from "@mui/material";
 import { Add as AddIcon, Maximize as MaximizeIcon } from "@mui/icons-material";
 import Collection from "./collections/Collection";
-import WatchEntry from "./collections/WatchEntry";
 import CollectionContext from "../../CollectionContext";
 
 const CollectionDrawer = () => {
@@ -34,15 +33,6 @@ const CollectionDrawer = () => {
     >
       <Box sx={rootSx}>
         <MaximizeIcon sx={dividerSx} />
-        {
-          // @ts-expect-error harmonyBridger is in Harmony OS only
-          typeof harmonyBridger === "undefined" && (
-            <Box sx={savedContainerSx}>
-              <WatchEntry />
-            </Box>
-          )
-        }
-
         <Box sx={savedContainerSx}>
           <Collection name={t("常用")} list={savedEtas} collectionIdx={-1} />
         </Box>

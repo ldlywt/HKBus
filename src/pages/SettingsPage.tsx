@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, useMemo, useCallback } from "react";
+import { useContext, useEffect, useState, useCallback } from "react";
 import AppContext from "../context/AppContext";
 import {
   Avatar,
@@ -20,24 +20,19 @@ import {
   Build as BuildIcon,
   LocationOn as LocationOnIcon,
   LocationOff as LocationOffIcon,
-  MonetizationOn as MonetizationOnIcon,
   DataUsage as DataUsageIcon,
   GitHub as GitHubIcon,
   Share as ShareIcon,
-  Telegram as TelegramIcon,
   Fingerprint as FingerprintIcon,
   Gavel as GavelIcon,
   InsertEmoticon as InsertEmoticonIcon,
-  SsidChart as SsidChartIcon,
   BarChart as BarChartIcon,
   Info as InfoIcon,
   SendToMobile as SendToMobileIcon,
   HelpOutline as HelpIcon,
-  QuestionAnswerOutlined as FaqIcon,
   Sync as SyncIcon,
   SyncDisabled as SyncDisabledIcon,
   SecurityUpdate as SecurityUpdateIcon,
-  Watch as WatchIcon,
   Map as MapIcon,
   Newspaper as NewspaperIcon,
   Favorite as FavoriteIcon,
@@ -54,7 +49,6 @@ import {
   iOSRNWebView,
 } from "../utils";
 import InstallDialog from "../components/settings/InstallDialog";
-import Donations from "../Donations";
 import PersonalizeDialog from "../components/settings/PersonalizeDialog";
 import { useNavigate } from "react-router-dom";
 import ReactNativeContext from "../context/ReactNativeContext";
@@ -62,7 +56,6 @@ import useLanguage from "../hooks/useTranslation";
 import DbContext from "../context/DbContext";
 import { THEME_COLORS } from "../constants";
 import type { Language } from "../data";
-import { localize } from "../i18n/zhHans";
 
 const Settings = () => {
   const {
@@ -84,7 +77,6 @@ const Settings = () => {
     changeLanguage,
   } = useContext(AppContext);
   const { debug, toggleDebug } = useContext(ReactNativeContext);
-  const { os } = useContext(ReactNativeContext);
   const [updating, setUpdating] = useState(false);
   const [showGeoPermissionDenied, setShowGeoPermissionDenied] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
@@ -93,12 +85,6 @@ const Settings = () => {
 
   const { t } = useTranslation();
   const language = useLanguage();
-  const donationId = useMemo(
-    () => Math.floor(Math.random() * Donations.length),
-    []
-  );
-  const isApple =
-    os === "ios" || /iPad|iPhone|iPod|Mac/.test(navigator.userAgent);
 
   const navigate = useNavigate();
 
@@ -435,66 +421,19 @@ const Settings = () => {
             secondary={t("經不同媒介分享給親友")}
           />
         </ListItemButton>
-        {
-          // @ts-expect-error harmonyBridger exists in Harmony OS only
-          typeof harmonyBridger === "undefined" && (
-            <ListItemButton
-              onClick={() => {
-                vibrate(vibrateDuration);
-                openUrl(
-                  isApple
-                    ? `https://watch.hkbus.app/`
-                    : `https://wear.hkbus.app/`
-                );
-              }}
-            >
-              <ListItemAvatar>
-                <Avatar>
-                  <WatchIcon />
-                </Avatar>
-              </ListItemAvatar>
-              <ListItemText
-                primary={t("智能手錶應用程式")}
-                secondary={t("支援 WearOS 及 WatchOS 平台")}
-              />
-            </ListItemButton>
-          )
-        }
-        {!iOSRNWebView() ? (
-          <ListItemButton
-            onClick={() => {
-              vibrate(vibrateDuration);
-              openUrl("https://t.me/hkbusapp");
-            }}
-          >
-            <ListItemAvatar>
-              <Avatar>
-                <TelegramIcon />
-              </Avatar>
-            </ListItemAvatar>
-            <ListItemText
-              primary={t("Telegram 交流區")}
-              secondary={t("歡迎意見及技術交流")}
-            />
-          </ListItemButton>
-        ) : (
-          <ListItemButton
-            onClick={() => {
-              vibrate(vibrateDuration);
-              navigate(`/${language}/support`);
-            }}
-          >
-            <ListItemAvatar>
-              <Avatar>
-                <HelpIcon />
-              </Avatar>
-            </ListItemAvatar>
-            <ListItemText
-              primary={t("協助")}
-              secondary={t("歡迎意見及技術交流")}
-            />
-          </ListItemButton>
-        )}
+        <ListItemButton
+          onClick={() => {
+            vibrate(vibrateDuration);
+            navigate(`/${language}/support`);
+          }}
+        >
+          <ListItemAvatar>
+            <Avatar>
+              <HelpIcon />
+            </Avatar>
+          </ListItemAvatar>
+          <ListItemText primary={t("協助")} />
+        </ListItemButton>
         {!iOSRNWebView() && (
           <ListItemButton onClick={toggleAnalytics}>
             <ListItemAvatar>
@@ -508,55 +447,13 @@ const Settings = () => {
             />
           </ListItemButton>
         )}
-        <ListItemButton
-          onClick={() => {
-            vibrate(vibrateDuration);
-            openUrl(
-              "https://datastudio.google.com/embed/reporting/de590428-525e-4865-9d37-a955204b807a/page/psfZC"
-            );
-          }}
-        >
-          <ListItemAvatar>
-            <Avatar>
-              <SsidChartIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText
-            primary={t("統計數據彙整")}
-            secondary={t("整理從 Google 收集的數據")}
-          />
-        </ListItemButton>
-        {
-          // @ts-expect-error harmonyBridger exists in Harmony OS only
-          !iOSRNWebView() && typeof harmonyBridger === "undefined" && (
-            <ListItemButton
-              onClick={() => {
-                vibrate(vibrateDuration);
-                openUrl(localize(Donations[donationId].url, language));
-              }}
-            >
-              <ListItemAvatar>
-                <Avatar>
-                  <MonetizationOnIcon />
-                </Avatar>
-              </ListItemAvatar>
-              <ListItemText
-                primary={t("捐款支持")}
-                secondary={localize(
-                  Donations[donationId].description,
-                  language
-                )}
-              />
-            </ListItemButton>
-          )
-        }
         <Divider />
         <ListItemButton
           onClick={() => {
             vibrate(vibrateDuration);
             openUrl(
               import.meta.env.VITE_REPO_URL ||
-                `https://github.com/hkbus/hk-independent-bus-eta`
+                `https://github.com/ldlywt/hk-independent-bus-eta`
             );
           }}
         >
@@ -569,33 +466,6 @@ const Settings = () => {
             primary={t("Source code")}
             secondary={"GPL-3.0 License"}
           />
-        </ListItemButton>
-        <ListItemButton
-          onClick={() => {
-            vibrate(vibrateDuration);
-            openUrl("/faq");
-          }}
-        >
-          <ListItemAvatar>
-            <Avatar>
-              <FaqIcon />
-            </Avatar>
-          </ListItemAvatar>
-          <ListItemText
-            primary={t("FAQ")}
-            secondary="Eng Version is currently not available"
-          />
-        </ListItemButton>
-        <ListItemButton
-          onClick={() => {
-            vibrate(vibrateDuration);
-            openUrl(`https://instagram.com/chan_gua`);
-          }}
-        >
-          <ListItemAvatar>
-            <Avatar sx={iconSx} src="/img/logo128.png" alt="App Logo"></Avatar>
-          </ListItemAvatar>
-          <ListItemText primary={t("圖標來源")} secondary={"陳瓜 Chan Gua"} />
         </ListItemButton>
         <ListItemButton
           onClick={() => {
@@ -735,9 +605,4 @@ const segmentButtonActiveSx = {
   color: (theme: Theme) => theme.palette.text.primary,
   fontWeight: 700,
   boxShadow: "0 1px 4px rgba(28, 30, 33, 0.12)",
-};
-
-const iconSx: SxProps<Theme> = {
-  filter: (theme) =>
-    theme.palette.mode === "dark" ? "grayscale(100%) brightness(0.5)" : "none",
 };
