@@ -176,8 +176,10 @@
     <string name="donate_open">打开</string>
     <string name="donate_wechat">微信收款</string>
     <string name="donate_wechat_hint">长按收款码保存到相册，再用微信扫一扫，金额随意。</string>
-    <string name="donate_alipay">支付宝收款</string>
-    <string name="donate_alipay_hint">长按收款码保存到相册，再用支付宝扫一扫，金额随意。</string>
+    <string name="donate_alipay">支付宝</string>
+    <string name="donate_alipay_hint">点击按钮直接跳转支付宝，金额随意。</string>
+    <string name="donate_alipay_open">打开支付宝</string>
+    <string name="donate_alipay_failed">打开支付宝失败，请确认已安装支付宝</string>
     <string name="donate_save_qr">保存收款码</string>
     <string name="donate_saved">收款码已保存到 Pictures/HKBus</string>
     <string name="donate_save_failed">保存失败，可以截图后用微信扫一扫</string>

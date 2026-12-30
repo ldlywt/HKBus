@@ -177,7 +177,9 @@
     <string name="donate_wechat">WeChat Pay</string>
     <string name="donate_wechat_hint">Long-press the QR code to save it, then scan it in WeChat to tip any amount.</string>
     <string name="donate_alipay">Alipay</string>
-    <string name="donate_alipay_hint">Long-press the QR code to save it, then scan it in Alipay to tip any amount.</string>
+    <string name="donate_alipay_hint">Tap to jump straight into Alipay and tip any amount.</string>
+    <string name="donate_alipay_open">Open Alipay</string>
+    <string name="donate_alipay_failed">Could not open Alipay — please check it is installed</string>
     <string name="donate_save_qr">Save QR code</string>
     <string name="donate_saved">QR code saved to Pictures/HKBus</string>
     <string name="donate_save_failed">Could not save — take a screenshot and scan it in WeChat instead</string>

@@ -47,12 +47,16 @@ import com.ldlywt.hkbuseta.R
 
 private const val KOFI_URL = "https://ko-fi.com/ldlywt"
 
+/** The author's Alipay collection code content (decoded from the QR code). */
+private const val ALIPAY_QR_URL = "https://qr.alipay.com/fkx177035pbjapxyrsyca48"
+
 /**
  * Support / donate page, opened from Settings. HKBus is free and open source
  * and every feature stays free; donations are purely voluntary, via
- * Ko-fi or the author's WeChat Pay / Alipay QR codes. The QR codes are
- * vector drawables generated from the original codes and verified by
- * round-trip decoding.
+ * Ko-fi, the author's WeChat Pay QR code, or an Alipay button that jumps
+ * straight into the Alipay app (same approach as IdeaMemo). The WeChat QR
+ * code is a vector drawable generated from the original code and verified
+ * by round-trip decoding.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -171,12 +175,7 @@ fun DonateScreen(onBack: () -> Unit) {
                 drawableRes = R.drawable.ic_wechat_pay_qr,
                 onSave = { saveQr(R.drawable.ic_wechat_pay_qr, "hkbus-wechat-pay.png") },
             )
-            QrCard(
-                titleRes = R.string.donate_alipay,
-                hintRes = R.string.donate_alipay_hint,
-                drawableRes = R.drawable.ic_alipay_qr,
-                onSave = { saveQr(R.drawable.ic_alipay_qr, "hkbus-alipay.png") },
-            )
+            AlipayCard()
 
             Spacer(Modifier.height(16.dp))
             Text(
@@ -189,6 +188,78 @@ fun DonateScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+/**
+ * Alipay entry: a button that jumps straight into the Alipay app's
+ * collection page, ported from IdeaMemo's DonateUtils.openALiPay.
+ */
+@Composable
+private fun AlipayCard() {
+    val palette = LocalPalette.current
+    val context = LocalContext.current
+    val failedText = stringResource(R.string.donate_alipay_failed)
+    SectionTitle(stringResource(R.string.donate_alipay))
+    AppCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = {
+            if (!openAlipay(context)) {
+                Toast.makeText(context, failedText, Toast.LENGTH_SHORT).show()
+            }
+        },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.donate_alipay),
+                    color = palette.ink,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.donate_alipay_hint),
+                    color = palette.sub,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color(0xFF1677FF))
+                    .padding(horizontal = 16.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    stringResource(R.string.donate_alipay_open),
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    softWrap = false,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Opens the author's Alipay collection page in the Alipay app via the
+ * alipayqr scheme, exactly as IdeaMemo does. Returns false when Alipay
+ * is not installed or the jump fails, so the caller can show a hint.
+ */
+private fun openAlipay(context: Context): Boolean {
+    val qrcode = Uri.encode("$ALIPAY_QR_URL?_s=web-other")
+    val url = "intent://platformapi/startapp?saId=10000007" +
+        "&clientVersion=3.7.0.0718&qrcode=$qrcode" +
+        "&_t=${System.currentTimeMillis()}" +
+        "#Intent;scheme=alipayqr;package=com.eg.android.AlipayGphone;end"
+    return runCatching {
+        val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
+    }.getOrDefault(false)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
