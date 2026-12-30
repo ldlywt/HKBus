@@ -12,8 +12,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Data layer. Uses the exact same sources as the web version
- * (hk-bus-eta npm package):
+ * Data layer. Data sources (same as upstream hk-bus-eta):
+ *
  *
  * Route/stop/fare database (HK Bus Crawling):
  *   https://data.hkbus.app/routeFareList.min.json

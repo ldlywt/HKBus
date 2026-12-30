@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HK Bus ETA</string>
+    <string name="app_name">HkBus</string>
     <string name="app_subtitle">Free · No ads</string>
     <string name="tab_home">Home</string>
     <string name="tab_search">Search</string>
@@ -58,7 +58,7 @@
     <string name="dark_light">Light</string>
     <string name="dark_dark">Dark</string>
     <string name="about">About</string>
-    <string name="about_body">Android version (package com.ldlywt.hkbuseta) built with Kotlin + Jetpack Compose. Based on the open-source hk-independent-bus-eta (GPL-3.0) by hkbus and contributors; original attribution and licence are kept. Route, stop and fare data come from the HK Bus Crawling database; live ETA from data.gov.hk and the operators (KMB, Citybus, NLB, GMB, MTR).</string>
+    <string name="about_body">HkBus (package com.ldlywt.hkbuseta), built with Kotlin + Jetpack Compose. Source: github.com/ldlywt/HkBus. Based on the open-source hk-independent-bus-eta (GPL-3.0) by hkbus and contributors; original attribution and licence are kept. Route, stop and fare data come from the HK Bus Crawling database; live ETA from data.gov.hk and the operators (KMB, Citybus, NLB, GMB, MTR).</string>
     <string name="data_updated">Route data updated</string>
     <string name="update_data">Update route data</string>
     <string name="map_not_yet">Map is not integrated yet in this version.</string>

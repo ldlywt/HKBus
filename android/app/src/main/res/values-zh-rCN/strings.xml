@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">巴士到站</string>
+    <string name="app_name">HkBus</string>
     <string name="app_subtitle">免费 · 无广告</string>
     <string name="tab_home">首页</string>
     <string name="tab_search">搜索</string>
@@ -58,7 +58,7 @@
     <string name="dark_light">浅色</string>
     <string name="dark_dark">深色</string>
     <string name="about">关于</string>
-    <string name="about_body">Android 版（包名 com.ldlywt.hkbuseta），Kotlin + Jetpack Compose 编写。基于开源项目 hk-independent-bus-eta（GPL-3.0，hkbus 及贡献者）二次开发，保留原作者署名与协议。路线、车站与票价数据来自 HK Bus Crawling 数据库；实时到站数据来自 data.gov.hk 及各运营商（九巴、城巴、屿巴、小巴、港铁）。</string>
+    <string name="about_body">HkBus（包名 com.ldlywt.hkbuseta），Kotlin + Jetpack Compose 编写。源码：github.com/ldlywt/HkBus。基于开源项目 hk-independent-bus-eta（GPL-3.0，hkbus 及贡献者）二次开发，保留原作者署名与协议。路线、车站与票价数据来自 HK Bus Crawling 数据库；实时到站数据来自 data.gov.hk 及各运营商（九巴、城巴、屿巴、小巴、港铁）。</string>
     <string name="data_updated">路线数据已更新</string>
     <string name="update_data">更新路线数据</string>
     <string name="map_not_yet">此版本暂未接入地图。</string>

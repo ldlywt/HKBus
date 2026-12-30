@@ -2,9 +2,8 @@ package com.ldlywt.hkbuseta.data
 
 /**
  * Traditional -> Simplified Chinese conversion for data names (stops,
- * destinations, remarks). Tables are reused from the web version
- * (src/i18n/zhHans.ts, generated offline with OpenCC) so both versions
- * convert identically. No extra dependency.
+ * destinations, remarks). Character/phrase tables were generated
+ * offline with OpenCC. No extra dependency.
  */
 object ZhHans {
     private val TRADITIONAL: String =
