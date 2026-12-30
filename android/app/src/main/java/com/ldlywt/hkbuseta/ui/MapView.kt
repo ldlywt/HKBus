@@ -1,5 +1,7 @@
 package com.ldlywt.hkbuseta.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +23,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -39,6 +43,7 @@ import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.CircleLayer
@@ -49,6 +54,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import kotlinx.coroutines.delay
 import kotlin.math.hypot
 
 /**
@@ -95,18 +101,46 @@ fun HkMap(
     val accentArgb = palette.accent.toArgb()
     val dark = palette.dark
 
+    val cardArgb = palette.card.toArgb()
     val mapView = remember {
         MapLibre.getInstance(context)
-        MapView(context)
+        // Texture mode (TextureView) instead of the default SurfaceView:
+        // a SurfaceView punches a hole in the window and ignores Compose
+        // alpha/clip/transition animations, so entering a map page
+        // flashed black/white for a frame while the rest of the page
+        // slid/faded in. A TextureView composites inside the view
+        // hierarchy like any other view (and feeds the Haze glass nav
+        // blur correctly), at a small rendering cost that is fine for
+        // these card-sized maps.
+        MapView(
+            context,
+            MapLibreMapOptions.createFromAttributes(context).textureMode(true),
+        ).apply { setBackgroundColor(cardArgb) }
+    }
+    // Keep the not-yet-rendered map area the same colour as the card
+    // around it (theme/accent changes included) so it never flashes a
+    // contrasting blank.
+    var appliedBgArgb by remember { mutableStateOf(cardArgb) }
+    SideEffect {
+        if (appliedBgArgb != cardArgb) {
+            appliedBgArgb = cardArgb
+            mapView.setBackgroundColor(cardArgb)
+        }
     }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var styleReady by remember { mutableStateOf(false) }
     var loadFailed by remember { mutableStateOf(false) }
+    // True once a frame has actually rendered with the current style;
+    // until then an opaque same-colour placeholder covers the map.
+    var mapVisible by remember { mutableStateOf(false) }
     // Coordinate identity (highlight excluded) of the last camera fit.
     var cameraKey by remember { mutableStateOf<String?>(null) }
 
     val latestPoints by rememberUpdatedState(points)
     val latestOnPointClick by rememberUpdatedState(onPointClick)
+    val latestCenterLat by rememberUpdatedState(centerLat)
+    val latestCenterLng by rememberUpdatedState(centerLng)
+    val latestZoom by rememberUpdatedState(zoom)
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -140,7 +174,20 @@ fun HkMap(
             if (firstLoad) {
                 listenersAdded = true
                 mapView.addOnDidFailLoadingMapListener { loadFailed = true }
+                // Reveal the map only after a frame has rendered with
+                // the loaded style; before that the placeholder covers
+                // the blank GL surface.
+                mapView.addOnDidFinishRenderingFrameListener { _, _, _ ->
+                    if (styleReady && !mapVisible) mapVisible = true
+                }
             }
+            // Pre-position the camera before the style loads so the
+            // first rendered frame is already at the right place
+            // instead of flashing the default world view.
+            moveCamera(
+                readyMap, latestPoints, latestCenterLat, latestCenterLng,
+                latestZoom,
+            )
             if (firstLoad) readyMap.addOnMapClickListener { latLng ->
                 val callback = latestOnPointClick ?: return@addOnMapClickListener false
                 val current = latestPoints
@@ -170,6 +217,7 @@ fun HkMap(
             }
             val styleUrl = if (dark) DARK_MAP_STYLE_URL else MAP_STYLE_URL
             styleReady = false
+            mapVisible = false
             readyMap.setStyle(Style.Builder().fromUri(styleUrl)) {
                 loadFailed = false
                 styleReady = true
@@ -195,6 +243,21 @@ fun HkMap(
         }
     }
 
+    // Fallback: if the frame listener never fires (e.g. tiles stall),
+    // reveal whatever has rendered shortly after the style loads
+    // rather than leaving the placeholder up.
+    LaunchedEffect(styleReady) {
+        if (styleReady && !mapVisible) {
+            delay(1200)
+            mapVisible = true
+        }
+    }
+    val placeholderAlpha by animateFloatAsState(
+        targetValue = if (mapVisible || loadFailed) 0f else 1f,
+        animationSpec = tween(250),
+        label = "mapPlaceholder",
+    )
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -203,11 +266,32 @@ fun HkMap(
             .background(palette.card),
     ) {
         AndroidView(
+            // The remembered MapView instance is reused for the whole
+            // life of this composable; update is a deliberate no-op so
+            // recompositions (height animation, highlight changes)
+            // never recreate the GL surface.
             factory = { mapView },
+            update = { },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height),
         )
+        if (placeholderAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .alpha(placeholderAlpha)
+                    .background(palette.card),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    AppIcons.Pin,
+                    contentDescription = null,
+                    tint = palette.line,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        }
         if (loadFailed) {
             Box(
                 modifier = Modifier
@@ -231,7 +315,7 @@ fun HkMap(
                 }
             }
         }
-        Text(
+        if (mapVisible && !loadFailed) Text(
             stringResource(R.string.map_attribution),
             color = palette.sub,
             fontSize = 10.sp,

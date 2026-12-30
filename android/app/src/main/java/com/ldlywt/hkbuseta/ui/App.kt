@@ -13,10 +13,10 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -332,20 +332,29 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             transitionSpec = {
                                 // Pages paint an opaque background (see
                                 // below), so the incoming page can slide
-                                // over the outgoing one. Fading the old
-                                // page out faster than the new one fades
-                                // in over transparent pages dipped the
-                                // whole screen brightness mid-switch,
-                                // which read as a flash.
+                                // over the outgoing one. No alpha fades:
+                                // fading either page makes map pages
+                                // (GL texture) pop against the fading
+                                // Compose layer and dips overall
+                                // brightness mid-switch, which read as
+                                // a screen flash when opening the stops
+                                // tab / stop detail / route detail.
+                                // Both pages stay fully opaque and only
+                                // slide.
                                 if (targetState is Destination) {
                                     slideInHorizontally(tween(220)) {
                                         destinationSlidePx
-                                    } togetherWith fadeOut(tween(220))
+                                    } togetherWith
+                                        slideOutHorizontally(tween(220)) {
+                                            -destinationSlidePx
+                                        }
                                 } else {
-                                    (slideInVertically(tween(200)) {
+                                    slideInVertically(tween(200)) {
                                         tabSlidePx
-                                    } + fadeIn(tween(200))) togetherWith
-                                        fadeOut(tween(200))
+                                    } togetherWith
+                                        slideOutVertically(tween(200)) {
+                                            -tabSlidePx
+                                        }
                                 }
                             },
                             contentKey = { state ->
