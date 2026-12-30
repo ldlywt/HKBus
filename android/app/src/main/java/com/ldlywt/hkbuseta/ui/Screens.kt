@@ -20,7 +20,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
@@ -48,7 +51,6 @@ import com.ldlywt.hkbuseta.data.BusSortOrder
 import com.ldlywt.hkbuseta.data.DataLanguage
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
-import com.ldlywt.hkbuseta.data.RouteCollection
 import com.ldlywt.hkbuseta.data.RouteEntry
 import com.ldlywt.hkbuseta.data.destName
 import com.ldlywt.hkbuseta.data.displayName
@@ -103,17 +105,69 @@ fun resolveEtaKey(
     return Triple(route, co, seq)
 }
 
-/** Whether a collection's schedule matches right now (smart collections). */
-fun collectionActiveNow(collection: RouteCollection): Boolean {
-    if (collection.schedules.isEmpty()) return true
-    val now = LocalDateTime.now(Repository.HK_ZONE)
-    val day = now.dayOfWeek.value % 7 // 0 = Sunday
-    val minutes = now.hour * 60 + now.minute
-    return collection.schedules.any { s ->
-        s.day == day &&
-            minutes >= s.startHour * 60 + s.startMinute &&
-            minutes <= s.endHour * 60 + s.endMinute
+data class NearbyRoute(
+    val route: RouteEntry,
+    val co: String,
+    val seq: Int,
+    val stopId: String,
+    val distanceMeters: Float,
+)
+
+/**
+ * Nearby routes exactly as upstream NearbyRouteList.getRoutes: every
+ * raw stop within [rangeMeters] (sorted by distance, first 200), all
+ * routes serving those stops grouped by transport type, de-duplicated
+ * by route+company keeping the lowest serviceType seen first, capped
+ * at 80 per type. Companies scanned match upstream (mtr/ferry are not
+ * part of the nearby list upstream either).
+ */
+fun nearbyRoutesGrouped(
+    db: Repository.Database,
+    location: Location,
+    rangeMeters: Int,
+    isRouteFilter: Boolean,
+): Map<String, List<NearbyRoute>> {
+    val coToType = mapOf(
+        "kmb" to "bus", "nlb" to "bus", "ctb" to "bus",
+        "lrtfeeder" to "bus", "gmb" to "minibus", "lightRail" to "lightRail",
+    )
+    val routeOrder = db.routes.withIndex().associate { (i, r) -> r.key to i }
+    val nearStops = db.stopById.values
+        .map { stop ->
+            stop to distanceMeters(
+                location.latitude, location.longitude, stop.lat, stop.lng,
+            )
+        }
+        .filter { (_, meters) -> meters < rangeMeters }
+        .sortedBy { it.second }
+        .take(200)
+    val added = ArrayList<Triple<String, String, String>>()
+    val grouped = linkedMapOf<String, MutableList<NearbyRoute>>(
+        "bus" to ArrayList(), "mtr" to ArrayList(),
+        "lightRail" to ArrayList(), "minibus" to ArrayList(),
+        "ferry" to ArrayList(),
+    )
+    for ((stop, meters) in nearStops) {
+        for (co in listOf("kmb", "lrtfeeder", "lightRail", "gmb", "ctb", "nlb")) {
+            val serving = db.routesByCompanyStop[co to stop.id].orEmpty()
+                .sortedBy { routeOrder[it.first.key] ?: Int.MAX_VALUE }
+            for ((route, seq) in serving) {
+                val seenLower = added.any { (r, c, svc) ->
+                    r == route.route && c == co &&
+                        (svc.toIntOrNull() ?: 0) < (route.serviceType.toIntOrNull() ?: 0)
+                }
+                if (seenLower) continue
+                grouped.getValue(coToType.getValue(co)) +=
+                    NearbyRoute(route, co, seq, stop.id, meters)
+                added += Triple(route.route, co, route.serviceType)
+            }
+        }
     }
+    return grouped.mapValues { (_, list) ->
+        list.distinctBy { "${it.route.key}/${it.seq}" }
+            .filter { !isRouteFilter || db.runsToday(it.route) }
+            .take(80)
+    }.filterValues { it.isNotEmpty() }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -135,24 +189,18 @@ fun HomeScreen(
     val appNotices by vm.appNotices.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
 
-    val nearest = remember(db, location, settings.searchRange) {
+    val nearbyGrouped = remember(
+        db, location, settings.searchRange, settings.isRouteFilter,
+    ) {
         location?.let {
-            db.mergedStops.nearestTo(it, 30)
-                .filter { (_, meters) -> meters <= maxOf(settings.searchRange, 500) }
-                .firstOrNull()
-                ?: db.mergedStops.nearestTo(it, 1).firstOrNull()
-        }
+            nearbyRoutesGrouped(db, it, settings.searchRange, settings.isRouteFilter)
+        } ?: emptyMap()
     }
-    val nearestRoutes = remember(db, nearest, settings.busSortOrder, settings.isRouteFilter) {
-        nearest?.let {
-            routesAtStop(db, it.first, settings.busSortOrder)
-                .filter { r -> !settings.isRouteFilter || db.runsToday(r.route) }
-                .take(8)
-        } ?: emptyList()
+    val nearbyFlat = remember(nearbyGrouped) { nearbyGrouped.values.flatten() }
+    LaunchedEffect(nearbyFlat) {
+        nearbyFlat.take(40).forEach { vm.requestEta(it.route, it.co, it.seq) }
     }
-    LaunchedEffect(nearestRoutes) {
-        nearestRoutes.forEach { vm.requestEta(it.route, it.co, it.seq) }
-    }
+    var showCustomRange by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
@@ -160,7 +208,7 @@ fun HomeScreen(
         isRefreshing = refreshing,
         onRefresh = {
             refreshing = true
-            vm.refreshEtas(nearestRoutes.map { Triple(it.route, it.co, it.seq) })
+            vm.refreshEtas(nearbyFlat.take(40).map { Triple(it.route, it.co, it.seq) })
             vm.refreshWeatherAndNotices()
             scope.launch {
                 delay(700)
@@ -233,83 +281,44 @@ fun HomeScreen(
             }
         }
         item {
-            when {
-                nearest != null -> {
-                    val (stop, meters) = nearest
-                    AppCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { onOpenStop(stop) },
-                    ) {
-                        Column {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "◎ ${stringResource(R.string.nearby_stop)} · " +
-                                        distanceText(meters),
-                                    color = palette.sub,
-                                    fontSize = 12.sp,
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(palette.bg)
-                                        .clickable {
-                                            vm.refreshEtas(
-                                                nearestRoutes.map {
-                                                    Triple(it.route, it.co, it.seq)
-                                                },
-                                            )
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            AppIcons.Refresh,
-                                            contentDescription = null,
-                                            tint = palette.accent,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            stringResource(R.string.refresh),
-                                            color = palette.accent,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-                            }
-                            Text(
-                                stop.displayName(lang),
-                                color = palette.ink,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 5.dp),
-                            )
-                            Text(
-                                stringResource(
-                                    R.string.routes_count,
-                                    routesAtStop(db, stop).size,
-                                ),
-                                color = palette.sub,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 3.dp),
-                            )
-                        }
-                    }
+            SectionTitle(stringResource(R.string.settings_range))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(100, 200, 400).forEach { range ->
+                    FilterChip(
+                        label = "$range m",
+                        selected = settings.searchRange == range,
+                        onClick = { vm.setSearchRange(range) },
+                    )
                 }
-                !hasLocationPermission -> {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        Column {
-                            Text(
-                                stringResource(R.string.location_needed_title),
-                                color = palette.ink,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
+                FilterChip(
+                    label = if (settings.searchRange in listOf(100, 200, 400)) {
+                        stringResource(R.string.custom_range)
+                    } else {
+                        "${stringResource(R.string.custom_range)} (${settings.searchRange} m)"
+                    },
+                    selected = settings.searchRange !in listOf(100, 200, 400),
+                    onClick = { showCustomRange = true },
+                )
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (location == null) {
+            item {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Column {
+                        Text(
+                            stringResource(
+                                if (hasLocationPermission) {
+                                    R.string.location_unavailable
+                                } else {
+                                    R.string.location_needed_title
+                                },
+                            ),
+                            color = palette.ink,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        if (!hasLocationPermission) {
                             Text(
                                 stringResource(R.string.location_needed_body),
                                 color = palette.sub,
@@ -334,37 +343,85 @@ fun HomeScreen(
                         }
                     }
                 }
-                else -> {
-                    AppCard(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            stringResource(R.string.location_unavailable),
-                            color = palette.sub,
-                            fontSize = 13.sp,
-                        )
-                    }
-                }
+            }
+        } else if (nearbyGrouped.isEmpty()) {
+            item {
+                EmptyState(stringResource(R.string.no_nearby_routes))
             }
         }
-        itemsIndexed(
-            nearestRoutes,
-            key = { _, it -> "near-${it.route.key}-${it.co}-${it.seq}" },
-        ) { index, item ->
-            Spacer(Modifier.height(10.dp))
-            StaggerItem(index, group = "home-nearest") {
-            RouteCard(
-                route = item.route,
-                lang = lang,
-                etaState = etaCache[vm.etaKey(item.route, item.co, item.seq)],
-                stopName = nearest?.first?.displayName(lang),
-                onClick = { onOpenRoute(item.route, item.co, item.seq) },
-                etaFormat = settings.etaFormat,
-                annotateScheduled = settings.annotateScheduled,
-                platformMode = settings.platformMode,
-            )
+        nearbyGrouped.forEach { (type, routes) ->
+            item(key = "nearby-header-$type") {
+                SectionTitle(
+                    stringResource(
+                        when (type) {
+                            "bus" -> R.string.cat_bus
+                            "mtr" -> R.string.cat_mtr
+                            "lightRail" -> R.string.co_lightRail
+                            "minibus" -> R.string.cat_minibus
+                            else -> R.string.cat_ferry
+                        },
+                    ),
+                    routes.size.toString(),
+                )
+            }
+            itemsIndexed(
+                routes,
+                key = { _, it -> "near-$type-${it.route.key}-${it.co}-${it.seq}" },
+            ) { index, item ->
+                StaggerItem(index, group = "home-nearest") {
+                    RouteCard(
+                        route = item.route,
+                        lang = lang,
+                        etaState = etaCache[vm.etaKey(item.route, item.co, item.seq)],
+                        stopName = (db.stopById[item.stopId]?.displayName(lang) ?: "") +
+                            " · " + distanceText(item.distanceMeters),
+                        onClick = { onOpenRoute(item.route, item.co, item.seq) },
+                        etaFormat = settings.etaFormat,
+                        annotateScheduled = settings.annotateScheduled,
+                        platformMode = settings.platformMode,
+                        seq = item.seq,
+                    )
+                }
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
+    }
+    if (showCustomRange) {
+        var custom by remember { mutableStateOf(settings.searchRange.toFloat()) }
+        AlertDialog(
+            onDismissRequest = { showCustomRange = false },
+            title = { Text(stringResource(R.string.settings_range)) },
+            text = {
+                Column {
+                    Text(
+                        "${custom.toInt()} m",
+                        color = palette.ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Slider(
+                        value = custom,
+                        onValueChange = { custom = it },
+                        valueRange = 50f..2000f,
+                        steps = 38,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vm.setSearchRange(custom.toInt())
+                        showCustomRange = false
+                    },
+                ) { Text(stringResource(R.string.confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCustomRange = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 
@@ -724,6 +781,7 @@ fun StopRow(
     distanceMeters: Float?,
     onClick: () -> Unit,
     etaText: String? = null,
+    onUnfavorite: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     AppCard(
@@ -769,6 +827,9 @@ fun StopRow(
                     color = palette.sub,
                     fontSize = 12.sp,
                 )
+            }
+            if (onUnfavorite != null) {
+                FavoriteStarButton(isFavorite = true, onToggle = onUnfavorite)
             }
         }
     }
@@ -887,6 +948,7 @@ fun StopDetailScreen(
                 etaFormat = settings.etaFormat,
                 annotateScheduled = settings.annotateScheduled,
                 platformMode = settings.platformMode,
+                seq = item.seq,
             )
         }
         item { Spacer(Modifier.height(16.dp)) }

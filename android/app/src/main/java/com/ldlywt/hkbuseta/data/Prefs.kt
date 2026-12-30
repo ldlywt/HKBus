@@ -7,11 +7,11 @@ import kotlinx.serialization.encodeToString
 /**
  * Persistence with SharedPreferences. Values are read synchronously in
  * MainActivity.attachBaseContext for the language override, which
- * SharedPreferences supports well. Collections are
+ * SharedPreferences supports well. Lists are
  * stored as JSON via Kotlinx Serialization.
  *
  * Field names for export/import follow the web version (savedStops,
- * savedEtas, collections, etaFormat, ...). Internal eta keys are
+ * savedEtas, etaFormat, ...). Internal eta keys are
  * "routeKey|co|seq"; the web format is "routeId/seq" and conversion
  * happens in [UserData].
  */
@@ -94,7 +94,7 @@ class Prefs(context: Context) {
         get() = sp.getInt("vibrateDuration", 0)
         set(value) = sp.edit().putInt("vibrateDuration", value).apply()
 
-    // ------------------------------------------------------- user collections
+    // ------------------------------------------------------- saved items
 
     /** Saved (bookmarked) merged stop ids, in user order (web savedStops). */
     var savedStops: List<String>
@@ -103,24 +103,13 @@ class Prefs(context: Context) {
             .putString("savedStops", Network.json.encodeToString(value)).apply()
 
     /**
-     * Saved ETAs in the default "常用" collection (web savedEtas),
+     * Saved ETAs (web savedEtas),
      * internal keys "routeKey|co|seq", in user order.
      */
     var savedEtas: List<String>
         get() = decodeStringList(sp.getString("savedEtas", null))
         set(value) = sp.edit()
             .putString("savedEtas", Network.json.encodeToString(value)).apply()
-
-    /** Named collections with schedules (web collections). */
-    var collections: List<RouteCollection>
-        get() {
-            val raw = sp.getString("collections", null) ?: return defaultCollections()
-            return runCatching {
-                Network.json.decodeFromString<List<RouteCollection>>(raw)
-            }.getOrElse { defaultCollections() }
-        }
-        set(value) = sp.edit()
-            .putString("collections", Network.json.encodeToString(value)).apply()
 
     /** Pinned ETAs shown in a floating bar (web pinnedEtas, persisted here). */
     var pinnedEtas: List<String>
@@ -153,26 +142,5 @@ class Prefs(context: Context) {
             return AppLanguage.fromPref(sp.getString(KEY_LANGUAGE, null))
         }
 
-        /** Same defaults as the web version: Home (all day) and Work. */
-        fun defaultCollections(): List<RouteCollection> = listOf(
-            RouteCollection(
-                name = "Home",
-                list = emptyList(),
-                schedules = (0..6).map { day ->
-                    DaySchedule(day = day, startHour = 0, endHour = 23, endMinute = 59)
-                },
-            ),
-            RouteCollection(
-                name = "Work",
-                list = emptyList(),
-                schedules = (1..5).map { day ->
-                    DaySchedule(
-                        day = day,
-                        startHour = 7, startMinute = 30,
-                        endHour = 11, endMinute = 30,
-                    )
-                },
-            ),
-        )
     }
 }

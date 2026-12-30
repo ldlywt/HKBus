@@ -77,7 +77,6 @@ sealed interface Destination {
     data class RouteDetail(val route: RouteEntry, val co: String, val seq: Int) : Destination
     data class StopDetail(val stop: MergedStop) : Destination
     data object Notice : Destination
-    data object Collections : Destination
     data object Settings : Destination
     data object Donate : Destination
 }
@@ -274,7 +273,6 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 Destination.RouteDetail(destRoute, destCo, destSeq)
                             destStop != null -> Destination.StopDetail(destStop)
                             destPage == "notice" -> Destination.Notice
-                            destPage == "collections" -> Destination.Collections
                             destPage == "settings" -> Destination.Settings
                             destPage == "donate" -> Destination.Donate
                             else -> null
@@ -353,18 +351,10 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onLanguageChanged,
                                     onBack = { clearDestination() },
                                     onOpenNotices = { destPage = "notice" },
-                                    onOpenCollections = { destPage = "collections" },
                                     onOpenDonate = { destPage = "donate" },
                                 )
                                 Destination.Donate -> DonateScreen(
                                     onBack = { destPage = "settings" },
-                                )
-                                Destination.Collections -> CollectionsScreen(
-                                    vm = vm,
-                                    db = db,
-                                    lang = lang,
-                                    onBack = { clearDestination() },
-                                    onOpenRoute = openRoute,
                                 )
                                     is Tab -> when (target) {
                                     Tab.HOME -> HomeScreen(
@@ -384,8 +374,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         lang = lang,
                                         onOpenRoute = openRoute,
                                         onOpenStop = { destStopId = it.id; destRouteKey = null },
-                                        onOpenCollections = { destPage = "collections" },
-                                        onGoStops = { tabName = Tab.STOPS.name },
+                                            onGoStops = { tabName = Tab.STOPS.name },
                                         onGoSearch = { tabName = Tab.SEARCH.name },
                                     )
                                     Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)

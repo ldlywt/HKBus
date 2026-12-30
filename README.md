@@ -23,7 +23,7 @@ A free, ad-free Hong Kong public transport arrival app — buses, green minibuse
 |---|---|
 | 🚌 **Every operator** | KMB, Long Win, Citybus, NLB, MTR Bus, green minibuses, Light Rail, MTR and ferries (Sun Ferry, HKKF, Fortune Ferry) — real-time arrivals in one place |
 | 📍 **Nearby first** | Open the app and see the stops around you with the next departures; pin the services you take every day |
-| ⭐ **Favourites that fit your day** | Favourite stops and routes in two blocks, named collections with weekly schedules that sort themselves by time of day |
+| ⭐ **Favourites that fit your day** | Favourite stops and routes in two blocks with one-tap unfavourite |
 | 🗺️ **Real maps** | MapLibre maps with route polylines and stop markers, built on OpenStreetMap data |
 | 🔀 **Plan across town** | Point-to-point journey planning with up to two transfers, walking legs, fares and address search |
 | 🎨 **Made to look good** | Light-gray canvas, white cards, 5 accent colours, dark mode, 3 languages (English / 简体中文 / 繁體中文), system font |
@@ -41,11 +41,11 @@ Five bottom tabs — **Home, Favourites, Search, Stops, Plan** — with Settings
 
 **Arrivals** — Real-time ETAs for KMB, Citybus, NLB, green minibuses, MTR, Light Rail, MTR Bus, Sun Ferry and HKKF; Fortune Ferry shows scheduled sailings (its official ETA feed is unavailable, same as the web version) · ETA display as minutes, clock time, or both · Scheduled departures annotated · Auto-refresh with adjustable interval
 
-**Home & favourites** — Service notices and Hong Kong Observatory weather warnings · Nearby stops with every route's next departure · Pinned services floating above the tab bar · Favourite stops and favourite routes/services in two blocks with empty-state guidance · Named collections with weekly time slots, smart-sorted by the current time
+**Home & favourites** — Service notices and Hong Kong Observatory weather warnings · Nearby stops with every route's next departure · Pinned services floating above the tab bar · Favourite stops and favourite routes/services in two blocks with empty-state guidance
 
 **Search & stops** — Search by route number or destination across bus / MTR / minibus / ferry · Route-number keypad · Recent searches · MapLibre map with nearby stop markers and stop-name search · Stop detail with map, all routes and arrivals, one-tap favourite
 
-**Route detail** — Map with route polyline and stops · Stop timeline with per-stop ETAs, remarks and platforms · Reverse direction and joint-operator switching · Timetable and journey time · Official route page · Stop dialog with fares (incl. holiday fares) · Favourite a service, pin it, or add it to a collection
+**Route detail** — Map with route polyline and stops · Stop timeline with per-stop ETAs, remarks and platforms · Reverse direction and joint-operator switching · Timetable and journey time · Official route page · Stop dialog with fares (incl. holiday fares) · Favourite a service or pin it
 
 **Journey planning** — Direct routes plus up to two transfers (500 m walking radius) · Start/end by stop, address search (Lands Department) or your location · Total time, fare, walking distance and every leg spelled out
 

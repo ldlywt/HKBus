@@ -37,7 +37,29 @@ data class RouteEntry(
     /** Stop ids of the first company that has a stop list. */
     val primaryCo: String get() = co.firstOrNull { stops[it]?.isNotEmpty() == true } ?: co.firstOrNull() ?: ""
     val primaryStops: List<String> get() = stops[primaryCo] ?: emptyList()
-    val fareFromFirstStop: String? get() = fares?.firstOrNull()
+    /** Fare boarding at stop index [seq] (fares are per-stop). */
+    fun fareAt(seq: Int): String? =
+        fares?.getOrNull(seq)?.takeIf { it.isNotBlank() && it != "0" }
+
+    fun holidayFareAt(seq: Int): String? =
+        faresHoliday?.getOrNull(seq)?.takeIf { it.isNotBlank() && it != "0" }
+
+    /**
+     * JoyYou ($2 scheme) fare, same rule as upstream getJoyYouFare:
+     * no JoyYou fare on A/NA/H/P routes of KMB/CTB; under $2 the fare
+     * itself; under $10 flat $2.0; otherwise 20% rounded to 0.1.
+     */
+    fun joyYouFareAt(seq: Int): String? {
+        val airportRoute = route.startsWith("A") || route.startsWith("NA") ||
+            route.startsWith("H") || route.startsWith("P")
+        if (airportRoute && (co.contains("ctb") || co.contains("kmb"))) return null
+        val base = fareAt(seq)?.toDoubleOrNull() ?: return null
+        return when {
+            base < 2 -> fareAt(seq)
+            base < 10 -> "2.0"
+            else -> "%.1f".format(Math.round(base * 2) / 10.0)
+        }
+    }
 }
 
 data class StopEntry(
@@ -163,30 +185,6 @@ enum class BusSortOrder(val prefValue: String) {
             entries.firstOrNull { it.prefValue == value } ?: KMB_FIRST
     }
 }
-
-/** One scheduled window of a collection (web DaySchedule). day: 0=Sun..6=Sat. */
-@kotlinx.serialization.Serializable
-data class DaySchedule(
-    val day: Int,
-    val startHour: Int = 0,
-    val startMinute: Int = 0,
-    val endHour: Int = 23,
-    val endMinute: Int = 59,
-)
-
-/**
- * A named collection of saved ETAs with weekly schedules (web
- * RouteCollection). [list] holds eta keys "routeKey|co|seq" — the web
- * version stores "routeId/seq/co"; import/export converts between them.
- * Smart display: collections whose schedule matches now (or whose stops
- * are near the user) are expanded first on Home.
- */
-@kotlinx.serialization.Serializable
-data class RouteCollection(
-    val name: String,
-    val list: List<String> = emptyList(),
-    val schedules: List<DaySchedule> = emptyList(),
-)
 
 /** HKO weather warning in force. */
 data class WeatherWarning(

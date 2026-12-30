@@ -255,7 +255,20 @@ class Repository(context: Context) {
         seq: Int,
         co: String = route.primaryCo,
         language: DataLanguage = DataLanguage.TRADITIONAL,
+        singleCompany: Boolean = false,
     ): EtaState {
+        // Joint-operated routes: upstream hk-bus-eta queries every
+        // company and merges; seq indexes each company's stop list.
+        if (route.co.size > 1 && !singleCompany) {
+            val merged = route.co.flatMap { company ->
+                val state = fetchEtas(db, route, seq, company, language, singleCompany = true)
+                (state as? EtaState.Loaded)?.etas.orEmpty()
+            }
+            val timed = merged.filter { it.etaMillis != null }
+            val result = (if (timed.isNotEmpty()) timed else merged)
+                .sortedWith(compareBy(nullsLast()) { it.etaMillis })
+            return if (result.isEmpty()) EtaState.NoData else EtaState.Loaded(result)
+        }
         val stopId = route.stops[co]?.getOrNull(seq) ?: return EtaState.NoData
         return try {
             val etas = when (co) {
@@ -271,7 +284,13 @@ class Repository(context: Context) {
                 "fortuneferry" -> etaFortuneFerry(db, route, seq)
                 else -> return EtaState.NoData
             }
-            val sorted = etas.sortedWith(compareBy(nullsLast()) { it.etaMillis })
+            // Upstream: if any timed ETA exists, remark-only rows drop.
+            val timedOnly = if (etas.any { it.etaMillis != null }) {
+                etas.filter { it.etaMillis != null }
+            } else {
+                etas
+            }
+            val sorted = timedOnly.sortedWith(compareBy(nullsLast()) { it.etaMillis })
             val cutoff = System.currentTimeMillis() - 90_000L
             val upcoming = sorted.filter { it.etaMillis == null || it.etaMillis >= cutoff }
             val result = if (upcoming.isNotEmpty()) upcoming else sorted

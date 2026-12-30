@@ -174,6 +174,8 @@ fun RouteCard(
     etaFormat: EtaFormat = EtaFormat.DIFF,
     annotateScheduled: Boolean = false,
     platformMode: Boolean = false,
+    seq: Int = 0,
+    onUnfavorite: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val fontScale = LocalFontScale.current
@@ -216,7 +218,14 @@ fun RouteCard(
                     val subParts = buildList {
                         add(companyNames(route))
                         if (!stopName.isNullOrBlank()) add(stopName)
-                        route.fareFromFirstStop?.let { add("$$it") }
+                        val fareParts = listOfNotNull(
+                            route.fareAt(seq)?.let { "$$it" },
+                            route.holidayFareAt(seq)?.let { "$$it" },
+                            route.joyYouFareAt(seq)?.let { "$$it" },
+                        )
+                        if (fareParts.isNotEmpty()) {
+                            add(fareParts.joinToString(", "))
+                        }
                     }
                     if (platformMode) {
                         val remark = etas.firstOrNull()?.remark(lang).orEmpty()
@@ -246,6 +255,9 @@ fun RouteCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                }
+                if (onUnfavorite != null) {
+                    FavoriteStarButton(isFavorite = true, onToggle = onUnfavorite)
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {

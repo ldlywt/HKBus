@@ -376,6 +376,7 @@ private fun PlanCard(
                     stopName = leg.onStop.displayName(lang),
                     onClick = { onOpenRoute(leg.route, leg.co, leg.onSeq) },
                     etaFormat = etaFormat,
+                    seq = leg.onSeq,
                 )
                 Row(
                     Modifier.fillMaxWidth(),
@@ -664,7 +665,6 @@ fun SettingsScreen(
     onLanguageChanged: () -> Unit,
     onBack: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
-    onOpenCollections: () -> Unit = {},
     onOpenDonate: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
@@ -675,7 +675,7 @@ fun SettingsScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var importText by remember { mutableStateOf("") }
     var showImport by remember { mutableStateOf(false) }
-    val importDoneText = stringResource(R.string.import_done, 0, 0, 0)
+    val importDoneText = stringResource(R.string.import_done, 0, 0)
     val importFailedText = stringResource(R.string.import_failed, "")
     val copiedText = stringResource(R.string.copied)
     val dataUpdatedText = stringResource(R.string.data_updated)
@@ -708,8 +708,7 @@ fun SettingsScreen(
                 } else {
                     runCatching {
                         val summary = vm.importUserData(text)
-                        "✓ ${summary.savedStops}/${summary.savedEtas}/" +
-                            "${summary.collections}"
+                        "✓ ${summary.savedStops}/${summary.savedEtas}"
                     }.getOrElse { importFailedText + it.message }
                 }
             }
@@ -879,17 +878,6 @@ fun SettingsScreen(
                 valueRange = 12f..20f,
                 steps = 7,
             )
-            SectionTitle(stringResource(R.string.settings_range))
-            SegmentedControl(
-                options = listOf(
-                    100 to "100 m",
-                    200 to "200 m",
-                    400 to "400 m",
-                    800 to "800 m",
-                ),
-                selected = settings.searchRange,
-                onSelect = { vm.setSearchRange(it) },
-            )
             SectionTitle(stringResource(R.string.settings_vibrate))
             SegmentedControl(
                 options = listOf(
@@ -903,11 +891,6 @@ fun SettingsScreen(
             Spacer(Modifier.height(16.dp))
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column {
-                    SettingActionRow(
-                        title = stringResource(R.string.collections),
-                        onClick = onOpenCollections,
-                    )
-                    DividerLine()
                     SettingActionRow(
                         title = stringResource(R.string.notices),
                         onClick = onOpenNotices,
@@ -1035,8 +1018,7 @@ fun SettingsScreen(
                     onClick = {
                         message = runCatching {
                             val summary = vm.importUserData(importText)
-                            "✓ ${summary.savedStops}/${summary.savedEtas}/" +
-                                "${summary.collections}"
+                            "✓ ${summary.savedStops}/${summary.savedEtas}"
                         }.getOrElse { importFailedText + it.message }
                         showImport = false
                     },
@@ -1165,7 +1147,6 @@ fun RouteDetailScreen(
     val favorites by vm.favorites.collectAsState()
     val savedEtas by vm.savedEtas.collectAsState()
     val pinnedEtas by vm.pinnedEtas.collectAsState()
-    val collections by vm.collections.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
     val context = LocalContext.current
 
@@ -1175,7 +1156,6 @@ fun RouteDetailScreen(
     val stopIds = route.stops[currentCo].orEmpty()
     var dialogSeq by remember { mutableStateOf<Int?>(null) }
     var showTimetable by remember { mutableStateOf(false) }
-    var showCollections by remember { mutableStateOf(false) }
 
     val reverseRoute = remember(db, route) {
         db.routes.firstOrNull { other ->
@@ -1233,7 +1213,7 @@ fun RouteDetailScreen(
                         listOfNotNull(
                             companyNames(route),
                             route.origName(lang),
-                            route.fareFromFirstStop?.let { "$$it" },
+                            route.fareAt(highlightSeq)?.let { "$$it" },
                             route.journeyTime?.let {
                                 stringResource(R.string.journey_time_min, it)
                             },
@@ -1321,13 +1301,6 @@ fun RouteDetailScreen(
                         ),
                         selected = etaKey in pinnedEtas,
                         onClick = { vm.togglePinnedEta(etaKey) },
-                    )
-                }
-                item {
-                    FilterChip(
-                        label = stringResource(R.string.add_to_collection),
-                        selected = false,
-                        onClick = { showCollections = true },
                     )
                 }
                 item {
@@ -1528,36 +1501,6 @@ fun RouteDetailScreen(
         )
     }
 
-    if (showCollections) {
-        val etaKey = vm.etaKey(route, currentCo, highlightSeq)
-        AlertDialog(
-            onDismissRequest = { showCollections = false },
-            title = { Text(stringResource(R.string.add_to_collection)) },
-            text = {
-                Column {
-                    FilterChip(
-                        label = stringResource(R.string.common_collection),
-                        selected = etaKey in savedEtas,
-                        onClick = { vm.toggleSavedEta(etaKey) },
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    collections.forEachIndexed { index, collection ->
-                        FilterChip(
-                            label = collection.name,
-                            selected = etaKey in collection.list,
-                            onClick = { vm.toggleCollectionEta(index, etaKey) },
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCollections = false }) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
-        )
-    }
 }
 
 @Composable

@@ -11,7 +11,7 @@ import kotlinx.serialization.json.put
 /**
  * User data export/import, field-compatible with the web version's
  * DataExport/DataImport JSON:
- * { savedStops, savedEtas, collections, _colorMode, energyMode,
+ * { savedStops, savedEtas, _colorMode, energyMode,
  *   platformMode, refreshInterval, annotateScheduled, vibrateDuration,
  *   etaFormat, numPadOrder, isRouteFilter, busSortOrder, analytics,
  *   isRecentSearchShown }
@@ -25,8 +25,6 @@ import kotlinx.serialization.json.put
  * - Web eta keys are "routeId/seq"; Android internal keys are
  *   "routeKey|co|seq". Export converts to the web form, import converts
  *   back (co resolved from the route's primary company).
- * - Web collections schedules use {day, start:{hour,minute},
- *   end:{hour,minute}}; converted both ways.
  * - analytics is exported as false and ignored on import (this app has
  *   no analytics).
  */
@@ -39,31 +37,6 @@ object UserData {
             })
             put("savedEtas", buildJsonArray {
                 prefs.savedEtas.forEach { add(JsonPrimitive(toWebEtaKey(it))) }
-            })
-            put("collections", buildJsonArray {
-                prefs.collections.forEach { collection ->
-                    add(buildJsonObject {
-                        put("name", collection.name)
-                        put("list", buildJsonArray {
-                            collection.list.forEach { add(JsonPrimitive(toWebEtaKey(it))) }
-                        })
-                        put("schedules", buildJsonArray {
-                            collection.schedules.forEach { s ->
-                                add(buildJsonObject {
-                                    put("day", s.day)
-                                    put("start", buildJsonObject {
-                                        put("hour", s.startHour)
-                                        put("minute", s.startMinute)
-                                    })
-                                    put("end", buildJsonObject {
-                                        put("hour", s.endHour)
-                                        put("minute", s.endMinute)
-                                    })
-                                })
-                            }
-                        })
-                    })
-                }
             })
             put(
                 "_colorMode",
@@ -138,28 +111,7 @@ object UserData {
         if (savedEtas.isNotEmpty() || root.containsKey("savedEtas")) {
             prefs.savedEtas = savedEtas
         }
-        val collections = (root["collections"] as? JsonArray)?.mapNotNull { element ->
-            val o = element as? JsonObject ?: return@mapNotNull null
-            val name = (o["name"] as? JsonPrimitive)?.contentOrNull ?: return@mapNotNull null
-            val list = (o["list"] as? JsonArray)?.mapNotNull {
-                (it as? JsonPrimitive)?.contentOrNull
-            }?.map { fromWebEtaKey(it, db) } ?: emptyList()
-            val schedules = (o["schedules"] as? JsonArray)?.mapNotNull { sElement ->
-                val s = sElement as? JsonObject ?: return@mapNotNull null
-                fun intOf(obj: JsonObject?, key: String, fallback: Int): Int =
-                    (obj?.get(key) as? JsonPrimitive)?.contentOrNull
-                        ?.toIntOrNull() ?: fallback
-                DaySchedule(
-                    day = intOf(s, "day", 0),
-                    startHour = intOf(s["start"] as? JsonObject, "hour", 0),
-                    startMinute = intOf(s["start"] as? JsonObject, "minute", 0),
-                    endHour = intOf(s["end"] as? JsonObject, "hour", 23),
-                    endMinute = intOf(s["end"] as? JsonObject, "minute", 59),
-                )
-            } ?: emptyList()
-            RouteCollection(name = name, list = list, schedules = schedules)
-        }
-        if (collections != null) prefs.collections = collections
+        // Legacy "collections" field in old exports is ignored.
 
         bool("energyMode")?.let { prefs.energyMode = it }
         bool("platformMode")?.let { prefs.platformMode = it }
@@ -185,14 +137,12 @@ object UserData {
         return ImportSummary(
             savedStops = savedStops.size,
             savedEtas = savedEtas.size,
-            collections = collections?.size ?: 0,
         )
     }
 
     data class ImportSummary(
         val savedStops: Int,
         val savedEtas: Int,
-        val collections: Int,
     )
 
     /** "routeKey|co|seq" -> "routeId/seq" (web form). */

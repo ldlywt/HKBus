@@ -1,5 +1,9 @@
 package com.ldlywt.hkbuseta.ui
 
+import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,8 +44,7 @@ import kotlinx.coroutines.launch
 /**
  * Favorites tab (second bottom-nav button in the confirmed design).
  * Two blocks: saved stops and saved lines (favorite routes + saved
- * ETAs), each with its own empty state. Collections management is
- * reachable from the bottom of this page.
+ * ETAs), each with its own empty state.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -49,7 +54,6 @@ fun FavoritesScreen(
     lang: DataLanguage,
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
     onOpenStop: (MergedStop) -> Unit,
-    onOpenCollections: () -> Unit,
     onGoStops: () -> Unit,
     onGoSearch: () -> Unit,
 ) {
@@ -58,7 +62,6 @@ fun FavoritesScreen(
     val favorites by vm.favorites.collectAsState()
     val savedEtas by vm.savedEtas.collectAsState()
     val savedStops by vm.savedStops.collectAsState()
-    val collections by vm.collections.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
 
     val savedStopList = remember(db, savedStops) {
@@ -101,6 +104,20 @@ fun FavoritesScreen(
 
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val removedText = stringResource(R.string.fav_removed)
+    // Keys currently fading out before the unfavorite is applied.
+    var removing by remember { mutableStateOf<Set<String>>(emptySet()) }
+    fun unfavorite(key: String, apply: () -> Unit) {
+        if (key in removing) return
+        removing = removing + key
+        scope.launch {
+            delay(260)
+            apply()
+            removing = removing - key
+            Toast.makeText(context, removedText, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     PullToRefreshBox(
         isRefreshing = refreshing,
@@ -155,12 +172,21 @@ fun FavoritesScreen(
                 .minOrNull()
             val minutes = rememberMinutesUntil(nearestMillis)
             StaggerItem(index, group = "fav-stops") {
+            val fade by animateFloatAsState(
+                targetValue = if ("stop-${stop.id}" in removing) 0f else 1f,
+                animationSpec = tween(240),
+                label = "favStopFade",
+            )
+            Box(Modifier.graphicsLayer { alpha = fade }) {
             StopRow(
                 stop = stop,
                 lang = lang,
                 routeCount = routes.size,
                 distanceMeters = null,
                 onClick = { onOpenStop(stop) },
+                onUnfavorite = {
+                    unfavorite("stop-${stop.id}") { vm.removeSavedStop(stop.id) }
+                },
                 etaText = if (nearestMillis != null) {
                     etaLabelFor(
                         nearestMillis,
@@ -172,6 +198,7 @@ fun FavoritesScreen(
                     null
                 },
             )
+            }
             }
         }
         // ---- Block 2: saved lines ----
@@ -194,6 +221,13 @@ fun FavoritesScreen(
             key = { _, it -> "fav-line-${it.first.key}-${it.second}-${it.third}" },
         ) { index, (route, co, seq) ->
             StaggerItem(index, group = "fav-lines") {
+            val lineKey = vm.etaKey(route, co, seq)
+            val fade by animateFloatAsState(
+                targetValue = if ("line-$lineKey" in removing) 0f else 1f,
+                animationSpec = tween(240),
+                label = "favLineFade",
+            )
+            Box(Modifier.graphicsLayer { alpha = fade }) {
             RouteCard(
                 route = route,
                 lang = lang,
@@ -204,27 +238,15 @@ fun FavoritesScreen(
                 etaFormat = settings.etaFormat,
                 annotateScheduled = settings.annotateScheduled,
                 platformMode = settings.platformMode,
+                seq = seq,
+                onUnfavorite = {
+                    unfavorite("line-$lineKey") {
+                        vm.removeSavedLine(route.key, lineKey)
+                    }
+                },
             )
             }
-        }
-        // ---- Collections entry (kept from the old home screen) ----
-        item {
-            SectionTitle(
-                stringResource(R.string.collections),
-                collections.size.toString(),
-            )
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onOpenCollections,
-            ) {
-                Text(
-                    stringResource(R.string.manage_collections),
-                    color = palette.accent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
     }

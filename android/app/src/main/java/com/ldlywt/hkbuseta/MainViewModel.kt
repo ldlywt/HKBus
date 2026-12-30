@@ -17,7 +17,6 @@ import com.ldlywt.hkbuseta.data.NumPadOrder
 import com.ldlywt.hkbuseta.data.Planner
 import com.ldlywt.hkbuseta.data.Prefs
 import com.ldlywt.hkbuseta.data.Repository
-import com.ldlywt.hkbuseta.data.RouteCollection
 import com.ldlywt.hkbuseta.data.RouteEntry
 import com.ldlywt.hkbuseta.data.UserData
 import com.ldlywt.hkbuseta.data.WeatherWarning
@@ -87,8 +86,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _savedEtas = MutableStateFlow(prefs.savedEtas)
     val savedEtas: StateFlow<List<String>> = _savedEtas.asStateFlow()
 
-    private val _collections = MutableStateFlow(prefs.collections)
-    val collections: StateFlow<List<RouteCollection>> = _collections.asStateFlow()
 
     private val _pinnedEtas = MutableStateFlow(prefs.pinnedEtas)
     val pinnedEtas: StateFlow<List<String>> = _pinnedEtas.asStateFlow()
@@ -311,59 +308,31 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _pinnedEtas.value = next
     }
 
+    /** Remove a saved line from both saved ETAs and favorite routes. */
+    fun removeSavedLine(routeKey: String, etaKey: String) {
+        val nextEtas = _savedEtas.value - etaKey
+        if (nextEtas != _savedEtas.value) {
+            prefs.savedEtas = nextEtas
+            _savedEtas.value = nextEtas
+        }
+        val nextFavs = _favorites.value - routeKey
+        if (nextFavs != _favorites.value) {
+            prefs.favorites = nextFavs
+            _favorites.value = nextFavs
+        }
+    }
+
+    fun removeSavedStop(stopId: String) {
+        val next = _savedStops.value - stopId
+        if (next != _savedStops.value) {
+            prefs.savedStops = next
+            _savedStops.value = next
+        }
+    }
+
     fun clearPinnedEtas() {
         prefs.pinnedEtas = emptyList()
         _pinnedEtas.value = emptyList()
-    }
-
-    // ----------------------------------------------------------- collections
-
-    fun addCollection(name: String) {
-        val next = _collections.value + RouteCollection(
-            name = name.ifBlank { "Collection ${_collections.value.size + 1}" },
-            schedules = Prefs.defaultCollections().first().schedules,
-        )
-        prefs.collections = next
-        _collections.value = next
-    }
-
-    fun removeCollection(index: Int) {
-        val next = _collections.value.filterIndexed { i, _ -> i != index }
-        prefs.collections = next
-        _collections.value = next
-    }
-
-    fun renameCollection(index: Int, name: String) {
-        val next = _collections.value.mapIndexed { i, c ->
-            if (i == index) c.copy(name = name) else c
-        }
-        prefs.collections = next
-        _collections.value = next
-    }
-
-    fun toggleCollectionEta(index: Int, key: String) {
-        val next = _collections.value.mapIndexed { i, c ->
-            if (i != index) {
-                c
-            } else {
-                val list = c.list.toMutableList()
-                if (!list.remove(key)) list.add(key)
-                c.copy(list = list)
-            }
-        }
-        prefs.collections = next
-        _collections.value = next
-    }
-
-    fun updateCollectionSchedules(
-        index: Int,
-        schedules: List<com.ldlywt.hkbuseta.data.DaySchedule>,
-    ) {
-        val next = _collections.value.mapIndexed { i, c ->
-            if (i == index) c.copy(schedules = schedules) else c
-        }
-        prefs.collections = next
-        _collections.value = next
     }
 
     // --------------------------------------------------------------- history
@@ -391,7 +360,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val summary = UserData.importJson(prefs, db, text)
         _savedStops.value = prefs.savedStops
         _savedEtas.value = prefs.savedEtas
-        _collections.value = prefs.collections
         _pinnedEtas.value = prefs.pinnedEtas
         _favorites.value = prefs.favorites
         publishSettings()
