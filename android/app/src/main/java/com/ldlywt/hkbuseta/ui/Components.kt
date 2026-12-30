@@ -401,7 +401,12 @@ fun SearchField(
 }
 
 @Composable
-fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+fun FilterChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     val background by animateColorAsState(
         targetValue = if (selected) palette.accent else palette.card,
@@ -418,17 +423,22 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
         label = "chipForeground",
     )
     Box(
-        modifier = Modifier
+        modifier = modifier
+            .height(36.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(background)
             .pressScaleClickable { onClick() }
-            .padding(horizontal = 13.dp, vertical = 7.dp),
+            .padding(horizontal = 13.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = foreground,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -485,6 +495,8 @@ fun EmptyStateCard(
                     color = androidx.compose.ui.graphics.Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    softWrap = false,
                 )
             }
         }

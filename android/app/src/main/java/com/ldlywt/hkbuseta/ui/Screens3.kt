@@ -95,6 +95,8 @@ fun NoticeScreen(
                         color = palette.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }

@@ -285,11 +285,15 @@ fun HomeScreen(
         }
         item {
             SectionTitle(stringResource(R.string.settings_range))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 listOf(100, 200, 400).forEach { range ->
                     FilterChip(
                         label = "$range m",
                         selected = settings.searchRange == range,
+                        modifier = Modifier.weight(1f),
                         onClick = { vm.setSearchRange(range) },
                     )
                 }
@@ -297,9 +301,10 @@ fun HomeScreen(
                     label = if (settings.searchRange in listOf(100, 200, 400)) {
                         stringResource(R.string.custom_range)
                     } else {
-                        "${stringResource(R.string.custom_range)} (${settings.searchRange} m)"
+                        "${stringResource(R.string.custom_range)} ${settings.searchRange}m"
                     },
                     selected = settings.searchRange !in listOf(100, 200, 400),
+                    modifier = Modifier.weight(1f),
                     onClick = { showCustomRange = true },
                 )
             }
@@ -910,6 +915,8 @@ fun StopDetailScreen(
                         color = if (stop.id in savedStops) Color.White else palette.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -937,6 +944,8 @@ fun StopDetailScreen(
                             color = palette.accent,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }

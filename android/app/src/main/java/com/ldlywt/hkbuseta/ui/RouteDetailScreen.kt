@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -1079,6 +1081,8 @@ private fun DetailSegmentedTabs(
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     if (value == DetailTab.NOTICES && hasNotices) {
                         Spacer(Modifier.width(4.dp))
@@ -1152,6 +1156,8 @@ private fun RouteMapCard(
                         color = palette.accent,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             }
@@ -1226,15 +1232,33 @@ private fun StopRowCard(
         else -> palette.ink
     }
 
+    // Single opaque background per row: the current stop uses a solid
+    // accent tint (not translucent accentSoft over a shadow, which showed
+    // the shadow through as a mismatched second layer on device).
+    val rowShape = RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(bottom = 6.dp)
-            .shadow(elevation = 0.5.dp, shape = RoundedCornerShape(16.dp), clip = false)
-            .clip(RoundedCornerShape(16.dp))
-            .background(if (isCurrent) palette.accentSoft else palette.card)
+            .clip(rowShape)
+            .background(
+                if (isCurrent) {
+                    lerp(palette.card, palette.accent, 0.12f)
+                } else {
+                    palette.card
+                },
+            )
+            .border(
+                width = 1.dp,
+                color = if (isCurrent) {
+                    palette.accent.copy(alpha = 0.35f)
+                } else {
+                    Color.Transparent
+                },
+                shape = rowShape,
+            )
             .clickable { onToggleExpanded() }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
     ) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1447,6 +1471,7 @@ private fun StopRowCard(
                                             FontWeight.Normal
                                         },
                                         maxLines = 1,
+                                        softWrap = false,
                                     )
                                 }
                             }
