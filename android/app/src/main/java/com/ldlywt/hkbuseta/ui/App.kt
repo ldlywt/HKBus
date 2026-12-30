@@ -281,16 +281,22 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             targetState = destination ?: tab,
                             modifier = Modifier.fillMaxSize(),
                             transitionSpec = {
+                                // Pages paint an opaque background (see
+                                // below), so the incoming page can slide
+                                // over the outgoing one. Fading the old
+                                // page out faster than the new one fades
+                                // in over transparent pages dipped the
+                                // whole screen brightness mid-switch,
+                                // which read as a flash.
                                 if (targetState is Destination) {
-                                    (slideInHorizontally(tween(220)) {
+                                    slideInHorizontally(tween(220)) {
                                         destinationSlidePx
-                                    } + fadeIn(tween(220))) togetherWith
-                                        fadeOut(tween(150))
+                                    } togetherWith fadeOut(tween(220))
                                 } else {
-                                    (slideInVertically(tween(220)) {
+                                    (slideInVertically(tween(200)) {
                                         tabSlidePx
-                                    } + fadeIn(tween(220))) togetherWith
-                                        fadeOut(tween(150))
+                                    } + fadeIn(tween(200))) togetherWith
+                                        fadeOut(tween(200))
                                 }
                             },
                             contentKey = { state ->
@@ -307,6 +313,11 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             },
                             label = "pageSwitch",
                         ) { target ->
+                          Box(
+                            Modifier
+                                .fillMaxSize()
+                                .background(palette.bg),
+                          ) {
                             when (target) {
                                 is Destination.RouteDetail -> RouteDetailScreen(
                                     vm = vm,
@@ -391,6 +402,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 }
                                 else -> Unit
                             }
+                          }
                         }
                     }
                 }
@@ -436,7 +448,7 @@ private fun TopBar(onSettings: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                AppIcons.SignPin,
+                AppIcons.Bus,
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(23.dp),

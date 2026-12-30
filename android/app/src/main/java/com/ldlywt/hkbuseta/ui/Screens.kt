@@ -350,7 +350,7 @@ fun HomeScreen(
             key = { _, it -> "near-${it.route.key}-${it.co}-${it.seq}" },
         ) { index, item ->
             Spacer(Modifier.height(10.dp))
-            StaggerItem(index) {
+            StaggerItem(index, group = "home-nearest") {
             RouteCard(
                 route = item.route,
                 lang = lang,
@@ -530,7 +530,7 @@ fun SearchScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             ) {
                 itemsIndexed(results, key = { _, it -> it.key }) { index, route ->
-                    StaggerItem(index) {
+                    StaggerItem(index, group = "search-results") {
                     RouteCard(
                         route = route,
                         lang = lang,

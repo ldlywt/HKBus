@@ -85,17 +85,30 @@ fun Modifier.pressScaleClickable(onClick: () -> Unit): Modifier {
 }
 
 /**
+ * Groups whose first-entry stagger already played in this process.
+ * Tab pages are disposed when switched away, so a plain remember()
+ * replayed the fade-from-transparent on every return visit, which
+ * read as a flash. Keying by screen group keeps the stagger for the
+ * first entry only; later visits render fully opaque immediately.
+ */
+private val staggerPlayedGroups = mutableSetOf<String>()
+
+/**
  * First-entry stagger: fade in while rising 12dp, delayed by
  * [index] * 40ms (capped at 8 items so long lists do not crawl in).
- * Runs only once per composition; scrolling back does not replay it
- * while the item stays composed.
+ * Plays once per [group] per process; switching back to a tab does
+ * not replay it.
  */
 @Composable
-fun StaggerItem(index: Int, content: @Composable () -> Unit) {
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        delay(index.coerceIn(0, 8) * 40L)
-        shown = true
+fun StaggerItem(index: Int, group: String = "default", content: @Composable () -> Unit) {
+    val alreadyPlayed = remember(group) { group in staggerPlayedGroups }
+    var shown by remember(group) { mutableStateOf(alreadyPlayed) }
+    LaunchedEffect(group) {
+        if (!alreadyPlayed) {
+            delay(index.coerceIn(0, 8) * 40L)
+            shown = true
+            staggerPlayedGroups += group
+        }
     }
     val alpha by animateFloatAsState(
         targetValue = if (shown) 1f else 0f,
@@ -215,7 +228,7 @@ fun SkeletonRouteCards() {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth()) {
         repeat(3) { index ->
-            StaggerItem(index) {
+            StaggerItem(index, group = "skeleton") {
                 Box(
                     Modifier
                         .fillMaxWidth()

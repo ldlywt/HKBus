@@ -154,7 +154,7 @@ fun FavoritesScreen(
                 }
                 .minOrNull()
             val minutes = rememberMinutesUntil(nearestMillis)
-            StaggerItem(index) {
+            StaggerItem(index, group = "fav-stops") {
             StopRow(
                 stop = stop,
                 lang = lang,
@@ -193,7 +193,7 @@ fun FavoritesScreen(
             savedLines,
             key = { _, it -> "fav-line-${it.first.key}-${it.second}-${it.third}" },
         ) { index, (route, co, seq) ->
-            StaggerItem(index) {
+            StaggerItem(index, group = "fav-lines") {
             RouteCard(
                 route = route,
                 lang = lang,

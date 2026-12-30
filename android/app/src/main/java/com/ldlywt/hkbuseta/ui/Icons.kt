@@ -186,7 +186,10 @@ object AppIcons {
         lineTo(4f, 6f)
         curveTo(4f, 4.3f, 5.3f, 3f, 7f, 3f)
         close()
-        moveTo(4f, 10f); lineTo(20f, 10f)
+        // two decks: upper and lower windshield bands
+        moveTo(4f, 8.5f); lineTo(20f, 8.5f)
+        moveTo(4f, 13.5f); lineTo(20f, 13.5f)
+        moveTo(12f, 3f); lineTo(12f, 13.5f)
         moveTo(8f, 21f); lineTo(9.5f, 18f)
         moveTo(16f, 21f); lineTo(14.5f, 18f)
     }
