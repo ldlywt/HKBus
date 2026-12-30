@@ -2,14 +2,22 @@ package com.ldlywt.hkbuseta.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,6 +26,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -40,6 +49,7 @@ import org.maplibre.geojson.Feature
 import org.maplibre.geojson.FeatureCollection
 import org.maplibre.geojson.LineString
 import org.maplibre.geojson.Point
+import kotlin.math.hypot
 
 /**
  * Real MapLibre map (same engine as the web version).
@@ -59,6 +69,14 @@ data class MapPoint(val lat: Double, val lng: Double, val highlighted: Boolean =
  * [points] are drawn as circles (highlighted = accent, larger);
  * when [drawLine] is true they are also connected in order.
  * Camera fits all points, or centres on the first point.
+ *
+ * The style is loaded once (again only when the dark-mode style
+ * changes); later [points] updates only swap the GeoJSON sources, and
+ * the camera only refits when the point coordinates themselves change
+ * — a highlight-only change must not yank the camera around.
+ * [onPointClick] receives the index of the nearest marker when the
+ * user taps close to one. A style/tile load failure shows a quiet
+ * placeholder instead of a blank box.
  */
 @Composable
 fun HkMap(
@@ -68,6 +86,8 @@ fun HkMap(
     centerLat: Double? = null,
     centerLng: Double? = null,
     zoom: Double = 15.0,
+    height: Dp = 240.dp,
+    onPointClick: ((Int) -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val context = LocalContext.current
@@ -79,6 +99,14 @@ fun HkMap(
         MapLibre.getInstance(context)
         MapView(context)
     }
+    var map by remember { mutableStateOf<MapLibreMap?>(null) }
+    var styleReady by remember { mutableStateOf(false) }
+    var loadFailed by remember { mutableStateOf(false) }
+    // Coordinate identity (highlight excluded) of the last camera fit.
+    var cameraKey by remember { mutableStateOf<String?>(null) }
+
+    val latestPoints by rememberUpdatedState(points)
+    val latestOnPointClick by rememberUpdatedState(onPointClick)
 
     DisposableEffect(lifecycleOwner, mapView) {
         val observer = LifecycleEventObserver { _, event ->
@@ -99,10 +127,78 @@ fun HkMap(
         }
     }
 
+    var listenersAdded by remember { mutableStateOf(false) }
+
+    // Load (or reload for dark mode) the style once per style URL.
+    LaunchedEffect(mapView, dark) {
+        mapView.getMapAsync { readyMap ->
+            map = readyMap
+            readyMap.uiSettings.isAttributionEnabled = false
+            readyMap.uiSettings.isLogoEnabled = false
+            readyMap.uiSettings.isCompassEnabled = true
+            val firstLoad = !listenersAdded
+            if (firstLoad) {
+                listenersAdded = true
+                mapView.addOnDidFailLoadingMapListener { loadFailed = true }
+            }
+            if (firstLoad) readyMap.addOnMapClickListener { latLng ->
+                val callback = latestOnPointClick ?: return@addOnMapClickListener false
+                val current = latestPoints
+                if (current.isEmpty()) return@addOnMapClickListener false
+                val tap = readyMap.projection.toScreenLocation(latLng)
+                var bestIndex = -1
+                var bestDistance = Double.MAX_VALUE
+                current.forEachIndexed { index, point ->
+                    val screen = readyMap.projection
+                        .toScreenLocation(LatLng(point.lat, point.lng))
+                    val distance = hypot(
+                        (screen.x - tap.x).toDouble(),
+                        (screen.y - tap.y).toDouble(),
+                    )
+                    if (distance < bestDistance) {
+                        bestDistance = distance
+                        bestIndex = index
+                    }
+                }
+                // ~48dp tap target at typical densities.
+                if (bestIndex >= 0 && bestDistance <= 144.0) {
+                    callback(bestIndex)
+                    true
+                } else {
+                    false
+                }
+            }
+            val styleUrl = if (dark) DARK_MAP_STYLE_URL else MAP_STYLE_URL
+            styleReady = false
+            readyMap.setStyle(Style.Builder().fromUri(styleUrl)) {
+                loadFailed = false
+                styleReady = true
+                cameraKey = null // refit after a style reload
+            }
+        }
+    }
+
+    // Swap marker/line sources when points change; refit the camera
+    // only when the coordinates (or explicit centre) change.
+    LaunchedEffect(map, styleReady, points, drawLine, accentArgb, centerLat, centerLng) {
+        val readyMap = map ?: return@LaunchedEffect
+        if (!styleReady) return@LaunchedEffect
+        val style = readyMap.style ?: return@LaunchedEffect
+        addMapLayers(style, points, drawLine, accentArgb)
+        val key = buildString {
+            append(centerLat).append(',').append(centerLng).append('|')
+            points.forEach { append(it.lat).append(',').append(it.lng).append(';') }
+        }
+        if (key != cameraKey) {
+            cameraKey = key
+            moveCamera(readyMap, points, centerLat, centerLng, zoom)
+        }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(240.dp)
+            .height(height)
             .clip(RoundedCornerShape(18.dp))
             .background(palette.card),
     ) {
@@ -110,16 +206,28 @@ fun HkMap(
             factory = { mapView },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp),
-        ) { view ->
-            view.getMapAsync { map ->
-                map.uiSettings.isAttributionEnabled = false
-                map.uiSettings.isLogoEnabled = false
-                map.uiSettings.isCompassEnabled = true
-                val styleUrl = if (dark) DARK_MAP_STYLE_URL else MAP_STYLE_URL
-                map.setStyle(Style.Builder().fromUri(styleUrl)) { style ->
-                    addMapLayers(style, points, drawLine, accentArgb)
-                    moveCamera(map, points, centerLat, centerLng, zoom)
+                .height(height),
+        )
+        if (loadFailed) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(palette.bg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        AppIcons.Pin,
+                        contentDescription = null,
+                        tint = palette.sub,
+                        modifier = Modifier.size(28.dp),
+                    )
+                    Text(
+                        stringResource(R.string.detail_map_unavailable),
+                        color = palette.sub,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
             }
         }
@@ -141,6 +249,12 @@ private fun addMapLayers(
     drawLine: Boolean,
     accentArgb: Int,
 ) {
+    // Replace previous layers/sources so highlight updates are cheap
+    // and never stack duplicates.
+    runCatching { style.removeLayer("route-line-layer") }
+    runCatching { style.removeLayer("stops-layer") }
+    runCatching { style.removeSource("route-line") }
+    runCatching { style.removeSource("stops") }
     if (points.isEmpty()) return
     if (drawLine && points.size > 1) {
         val line = LineString.fromLngLats(

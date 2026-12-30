@@ -182,4 +182,23 @@
     <string name="donate_saved">收款码已保存到 Pictures/HKBus</string>
     <string name="donate_save_failed">保存失败，可以截图后用微信扫一扫</string>
     <string name="donate_thanks">感谢你使用 HKBus ❤</string>
+    <string name="detail_journey_tab">车程</string>
+    <string name="detail_current_stop">当前站</string>
+    <string name="detail_service_hours">服务时间 %1$s</string>
+    <string name="detail_service_hours_label">服务时间</string>
+    <string name="detail_fare_range">票价 %1$s</string>
+    <string name="detail_stops_count">共 %1$d 站</string>
+    <string name="detail_map_title">路线地图</string>
+    <string name="detail_map_expand">展开</string>
+    <string name="detail_map_collapse">收起</string>
+    <string name="detail_map_unavailable">暂无地图数据</string>
+    <string name="detail_no_notices">暂无与本路线相关的通告</string>
+    <string name="detail_bus_estimate">约 %1$d 站前</string>
+    <string name="detail_bus_near">快到站了</string>
+    <string name="detail_switch_operator">联营公司</string>
+    <string name="detail_fare_joyyou">乐悠咭票价</string>
+    <string name="detail_save_this_stop">收藏此站</string>
+    <string name="detail_saved_this_stop">已收藏此站</string>
+    <string name="detail_no_reverse">暂无对头线</string>
+    <string name="detail_at_clock">%1$s 到站</string>
 </resources>
