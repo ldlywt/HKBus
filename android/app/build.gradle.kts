@@ -7,13 +7,13 @@ plugins {
 
 android {
     namespace = "com.ldlywt.hkbuseta"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ldlywt.hkbuseta"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 1
+        targetSdk = 36
+        versionCode = 2
         versionName = "0.0.1"
         // Only ship the three app languages; strips library translations.
         resConfigs("en", "zh-rCN", "zh-rHK")

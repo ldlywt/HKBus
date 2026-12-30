@@ -61,7 +61,7 @@
 
 ## 🛠️ 編譯運行
 
-需要 JDK 17 + Android SDK 35；最低 Android 8.0（API 26）。
+需要 JDK 17 + Android SDK 36；最低 Android 8.0（API 26）。
 
 ```bash
 # 用 Android Studio 開啟 android/ 目錄，等同步後 Run；或命令列：

@@ -61,7 +61,7 @@ Web-only features are intentionally not ported: cookie consent, Google Analytics
 
 ## 🛠️ Build from source
 
-Requires JDK 17 and Android SDK 35; minimum Android 8.0 (API 26).
+Requires JDK 17 and Android SDK 36; minimum Android 8.0 (API 26).
 
 ```bash
 # Open the android/ folder in Android Studio and Run, or from the CLI:
