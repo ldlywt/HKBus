@@ -19,8 +19,30 @@ android {
         resConfigs("en", "zh-rCN", "zh-rHK")
     }
 
+    // Release signing credentials come from environment variables (CI) or
+    // Gradle properties (local). Pass -PunsignedRelease for unsigned CI checks.
+    if (!project.hasProperty("unsignedRelease")) {
+        signingConfigs {
+            create("release") {
+                fun signingValue(name: String): String =
+                    System.getenv(name) ?: (findProperty(name) as? String)
+                        ?: error("Missing release signing value: $name")
+                storeFile = file(signingValue("HKBUS_STORE_FILE"))
+                storePassword = signingValue("HKBUS_STORE_PASSWORD")
+                keyAlias = signingValue("HKBUS_KEY_ALIAS")
+                keyPassword = signingValue("HKBUS_KEY_PASSWORD")
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
+            if (!project.hasProperty("unsignedRelease")) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
