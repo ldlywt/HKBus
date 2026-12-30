@@ -90,6 +90,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _pinnedEtas = MutableStateFlow(prefs.pinnedEtas)
     val pinnedEtas: StateFlow<List<String>> = _pinnedEtas.asStateFlow()
 
+    /** Favorites tab sort mode (true = by next ETA), persisted. */
+    private val _favSortByTime = MutableStateFlow(prefs.favSortByTime)
+    val favSortByTime: StateFlow<Boolean> = _favSortByTime.asStateFlow()
+
+    /** Directions hidden from whole-stop favorites, "stopId|routeKey". */
+    private val _favHiddenRows = MutableStateFlow(prefs.favHiddenRows)
+    val favHiddenRows: StateFlow<Set<String>> = _favHiddenRows.asStateFlow()
+
     private val _searchHistory = MutableStateFlow(prefs.routeSearchHistory)
     val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
 
@@ -99,6 +107,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val etaInFlight = HashSet<String>()
     private val etaPendingRefresh = HashSet<String>()
     private val etaFetchedAt = HashMap<String, Long>()
+
+    /** Last successful fetch time per eta key, for "updated x ago". */
+    private val _etaFetchedAt = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val etaFetchedAtFlow: StateFlow<Map<String, Long>> = _etaFetchedAt.asStateFlow()
     private val etaSemaphore = Semaphore(8)
     private var loadJob: Job? = null
     private var autoRefreshJob: Job? = null
@@ -173,6 +185,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _dbState.value = DbState.Ready(db)
                 _etaCache.value = emptyMap()
                 synchronized(etaFetchedAt) { etaFetchedAt.clear() }
+        _etaFetchedAt.value = emptyMap()
+                _etaFetchedAt.value = emptyMap()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 if (_dbState.value !is DbState.Ready) {
@@ -289,6 +303,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!next.remove(stopId)) next.add(stopId)
         prefs.savedStops = next
         _savedStops.value = next
+        clearHiddenRows(stopId)
+    }
+
+    /** Drop individually-hidden directions of a stop (fresh start). */
+    private fun clearHiddenRows(stopId: String) {
+        val next = _favHiddenRows.value.filterNot { it.startsWith("$stopId|") }.toSet()
+        if (next != _favHiddenRows.value) {
+            prefs.favHiddenRows = next
+            _favHiddenRows.value = next
+        }
+    }
+
+    fun setFavSortByTime(value: Boolean) {
+        prefs.favSortByTime = value
+        _favSortByTime.value = value
+    }
+
+    /**
+     * Apply a whole favorites snapshot at once. The favorites tab uses
+     * this for removals and for snackbar undo (restore the snapshot
+     * taken before the removal), so every data source stays in sync.
+     */
+    fun applyFavoriteData(
+        favorites: Set<String>,
+        savedEtas: List<String>,
+        savedStops: List<String>,
+        hiddenRows: Set<String>,
+    ) {
+        prefs.favorites = favorites
+        _favorites.value = favorites
+        prefs.savedEtas = savedEtas
+        _savedEtas.value = savedEtas
+        prefs.savedStops = savedStops
+        _savedStops.value = savedStops
+        prefs.favHiddenRows = hiddenRows
+        _favHiddenRows.value = hiddenRows
     }
 
     fun etaKey(route: RouteEntry, co: String, seq: Int): String =
@@ -328,6 +378,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             prefs.savedStops = next
             _savedStops.value = next
         }
+        clearHiddenRows(stopId)
     }
 
     fun clearPinnedEtas() {
@@ -399,7 +450,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 repository.fetchEtas(db, route, seq, co, dataLanguage())
             }
             _etaCache.update { it + (key to result) }
-            synchronized(etaFetchedAt) { etaFetchedAt[key] = System.currentTimeMillis() }
+            val fetchedAt = System.currentTimeMillis()
+            synchronized(etaFetchedAt) { etaFetchedAt[key] = fetchedAt }
+            _etaFetchedAt.update { it + (key to fetchedAt) }
             val rerun = synchronized(etaInFlight) {
                 etaInFlight.remove(key)
                 etaPendingRefresh.remove(key)

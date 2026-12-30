@@ -117,6 +117,22 @@ class Prefs(context: Context) {
         set(value) = sp.edit()
             .putString("pinnedEtas", Network.json.encodeToString(value)).apply()
 
+    /** Favorites tab sort: true = by next ETA, false = by stop name. */
+    var favSortByTime: Boolean
+        get() = sp.getBoolean("favSortByTime", true)
+        set(value) = sp.edit().putBoolean("favSortByTime", value).apply()
+
+    /**
+     * Directions removed individually from a whole-stop favorite,
+     * "mergedStopId|routeKey". Cleared when the stop is unstarred so
+     * re-saving the stop shows every direction again.
+     */
+    var favHiddenRows: Set<String>
+        get() = decodeStringList(sp.getString("favHiddenRows", null)).toSet()
+        set(value) = sp.edit()
+            .putString("favHiddenRows", Network.json.encodeToString(value.toList()))
+            .apply()
+
     /** Recent route searches (web routeSearchHistory). */
     var routeSearchHistory: List<String>
         get() = decodeStringList(sp.getString("routeSearchHistory", null))
