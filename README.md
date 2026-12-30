@@ -55,9 +55,9 @@ Five bottom tabs — **Home, Favourites, Search, Stops, Plan** — with Settings
 
 **Journey planning** — Direct routes plus up to two transfers (500 m walking radius) · Start/end by stop, address search (Lands Department) or your location · Total time, fare, walking distance and every leg spelled out
 
-**More** — Service notices and Transport Department special traffic news · Import/export your data as JSON with the same fields as the web version (file or clipboard) · Settings for language, accent colour, dark mode, energy-saving mode, platform mode, keypad order, operator sorting, font size, nearby range and vibration
+**More** — Service notices and Transport Department special traffic news · Settings for language, accent colour, dark mode, energy-saving mode, platform mode, keypad order, operator sorting, font size, nearby range and vibration
 
-Web-only features are intentionally not ported: cookie consent, Google Analytics, PWA install, SEO, and the web version's LZUTF8-compressed export links (Android imports/exports the same JSON in plain text).
+Web-only features are intentionally not ported: cookie consent, Google Analytics, PWA install, SEO.
 
 ## 🛠️ Build from source
 

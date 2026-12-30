@@ -128,14 +128,6 @@
     <string name="settings_font">Font size</string>
     <string name="settings_range">Nearby range</string>
     <string name="settings_vibrate">Vibration</string>
-    <string name="data_import">Import data</string>
-    <string name="export_copy">Copy export JSON</string>
-    <string name="export_file">Save to file</string>
-    <string name="import_file">Import from file</string>
-    <string name="import_paste">Paste JSON to import</string>
-    <string name="import_done">Imported: %1$d stops, %2$d ETAs</string>
-    <string name="import_failed">Import failed: %1$s</string>
-    <string name="copied">Copied</string>
     <string name="map_attribution">© OpenStreetMap contributors · OpenFreeMap</string>
     <string name="headway_min">every %1$d min</string>
     <string name="no_timetable">No timetable for today.</string>
@@ -206,4 +198,6 @@
     <string name="detail_saved_this_stop">Saved this stop</string>
     <string name="detail_no_reverse">No reverse direction</string>
     <string name="detail_at_clock">Arrives %1$s</string>
+    <string name="feedback">Report an issue</string>
+    <string name="github_repo">GitHub repository</string>
 </resources>

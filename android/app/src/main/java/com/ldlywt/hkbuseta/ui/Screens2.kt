@@ -30,8 +30,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -51,12 +49,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -708,50 +702,8 @@ fun SettingsScreen(
     val palette = LocalPalette.current
     val settings by vm.settings.collectAsState()
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
-    val scope = rememberCoroutineScope()
     var message by remember { mutableStateOf<String?>(null) }
-    var importText by remember { mutableStateOf("") }
-    var showImport by remember { mutableStateOf(false) }
-    val importDoneText = stringResource(R.string.import_done, 0, 0)
-    val importFailedText = stringResource(R.string.import_failed, "")
-    val copiedText = stringResource(R.string.copied)
     val dataUpdatedText = stringResource(R.string.data_updated)
-
-    val exportLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument("application/json"),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                runCatching {
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(vm.exportUserData().toByteArray(Charsets.UTF_8))
-                    }
-                }
-                message = copiedText
-            }
-        }
-    }
-    val importLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument(),
-    ) { uri ->
-        if (uri != null) {
-            scope.launch {
-                val text = runCatching {
-                    context.contentResolver.openInputStream(uri)
-                        ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
-                }.getOrNull()
-                message = if (text == null) {
-                    importFailedText
-                } else {
-                    runCatching {
-                        val summary = vm.importUserData(text)
-                        "✓ ${summary.savedStops}/${summary.savedEtas}"
-                    }.getOrElse { importFailedText + it.message }
-                }
-            }
-        }
-    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -946,35 +898,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            Spacer(Modifier.height(16.dp))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingActionRow(
-                        title = stringResource(R.string.export_copy),
-                        onClick = {
-                            clipboard.setText(AnnotatedString(vm.exportUserData()))
-                            message = copiedText
-                        },
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.export_file),
-                        onClick = { exportLauncher.launch("hkbus-export.json") },
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.import_file),
-                        onClick = {
-                            importLauncher.launch(arrayOf("application/json", "text/plain"))
-                        },
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.import_paste),
-                        onClick = { showImport = true },
-                    )
-                }
-            }
             if (message != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(message!!, color = palette.accent, fontSize = 13.sp)
@@ -1042,51 +965,42 @@ fun SettingsScreen(
                     lineHeight = 19.sp,
                 )
             }
-            Spacer(Modifier.height(24.dp))
-        }
-    }
-
-    if (showImport) {
-        AlertDialog(
-            onDismissRequest = { showImport = false },
-            title = { Text(stringResource(R.string.data_import)) },
-            text = {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.bg)
-                        .padding(12.dp),
-                ) {
-                    BasicTextField(
-                        value = importText,
-                        onValueChange = { importText = it },
-                        textStyle = TextStyle(color = palette.ink, fontSize = 12.sp),
-                        cursorBrush = SolidColor(palette.accent),
-                        modifier = Modifier.fillMaxSize(),
+            Spacer(Modifier.height(16.dp))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column {
+                    SettingActionRow(
+                        title = stringResource(R.string.feedback),
+                        subtitle = "github.com/ldlywt/HkBus/issues",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/ldlywt/HkBus/issues"),
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    DividerLine()
+                    SettingActionRow(
+                        title = stringResource(R.string.github_repo),
+                        subtitle = "github.com/ldlywt/HkBus",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse("https://github.com/ldlywt/HkBus"),
+                                    ),
+                                )
+                            }
+                        },
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        message = runCatching {
-                            val summary = vm.importUserData(importText)
-                            "✓ ${summary.savedStops}/${summary.savedEtas}"
-                        }.getOrElse { importFailedText + it.message }
-                        showImport = false
-                    },
-                ) {
-                    Text(stringResource(R.string.confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showImport = false }) {
-                    Text(stringResource(R.string.cancel))
-                }
-            },
-        )
+            }
+            Spacer(Modifier.height(24.dp))
+        }
     }
 }
 
@@ -1126,7 +1040,11 @@ private fun SettingSwitchRow(
 }
 
 @Composable
-private fun SettingActionRow(title: String, onClick: () -> Unit) {
+private fun SettingActionRow(
+    title: String,
+    subtitle: String? = null,
+    onClick: () -> Unit,
+) {
     val palette = LocalPalette.current
     Row(
         Modifier
@@ -1135,13 +1053,17 @@ private fun SettingActionRow(title: String, onClick: () -> Unit) {
             .padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            title,
-            color = palette.ink,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                color = palette.ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            if (subtitle != null) {
+                Text(subtitle, color = palette.sub, fontSize = 12.sp)
+            }
+        }
         Text("›", color = palette.sub, fontSize = 18.sp)
     }
 }

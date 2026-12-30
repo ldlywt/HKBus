@@ -27,7 +27,6 @@ import com.ldlywt.hkbuseta.data.Planner
 import com.ldlywt.hkbuseta.data.Prefs
 import com.ldlywt.hkbuseta.data.Repository
 import com.ldlywt.hkbuseta.data.RouteEntry
-import com.ldlywt.hkbuseta.data.UserData
 import com.ldlywt.hkbuseta.data.WeatherWarning
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -436,22 +435,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() {
         prefs.routeSearchHistory = emptyList()
         _searchHistory.value = emptyList()
-    }
-
-    // ---------------------------------------------------------- import/export
-
-    fun exportUserData(): String = UserData.exportJson(prefs, prefs.darkMode)
-
-    fun importUserData(text: String): UserData.ImportSummary {
-        val db = (_dbState.value as? DbState.Ready)?.db
-        val summary = UserData.importJson(prefs, db, text)
-        _savedStops.value = prefs.savedStops
-        _savedEtas.value = prefs.savedEtas
-        _pinnedEtas.value = prefs.pinnedEtas
-        _favorites.value = prefs.favorites
-        publishSettings()
-        restartAutoRefresh()
-        return summary
     }
 
     // ------------------------------------------------------------------ ETA

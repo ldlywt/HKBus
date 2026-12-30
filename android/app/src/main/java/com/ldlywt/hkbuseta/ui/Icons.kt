@@ -87,18 +87,21 @@ object AppIcons {
         curveTo(5.5f, 6.6f, 7.1f, 5f, 9f, 5f)
         lineTo(15.4f, 5f)
     }
+    /** Gear (cog) for Settings: toothed outline + centre hole. */
     val Settings: ImageVector = outlineIcon("Settings") {
-        moveTo(15.2f, 12f)
-        arcTo(3.2f, 3.2f, 0f, false, true, 8.8f, 12f)
-        arcTo(3.2f, 3.2f, 0f, false, true, 15.2f, 12f)
-        moveTo(12f, 3f); lineTo(12f, 6f)
-        moveTo(12f, 18f); lineTo(12f, 21f)
-        moveTo(3f, 12f); lineTo(6f, 12f)
-        moveTo(18f, 12f); lineTo(21f, 12f)
-        moveTo(5.6f, 5.6f); lineTo(7.7f, 7.7f)
-        moveTo(16.3f, 16.3f); lineTo(18.4f, 18.4f)
-        moveTo(18.4f, 5.6f); lineTo(16.3f, 7.7f)
-        moveTo(7.7f, 16.3f); lineTo(5.6f, 18.4f)
+        moveTo(10.07f, 5.27f)
+        lineTo(10.56f, 2.91f); lineTo(13.44f, 2.91f); lineTo(13.93f, 5.27f)
+        lineTo(15.39f, 5.88f); lineTo(17.41f, 4.56f); lineTo(19.44f, 6.59f); lineTo(18.12f, 8.61f)
+        lineTo(18.73f, 10.07f); lineTo(21.09f, 10.56f); lineTo(21.09f, 13.44f); lineTo(18.73f, 13.93f)
+        lineTo(18.12f, 15.39f); lineTo(19.44f, 17.41f); lineTo(17.41f, 19.44f); lineTo(15.39f, 18.12f)
+        lineTo(13.93f, 18.73f); lineTo(13.44f, 21.09f); lineTo(10.56f, 21.09f); lineTo(10.07f, 18.73f)
+        lineTo(8.61f, 18.12f); lineTo(6.59f, 19.44f); lineTo(4.56f, 17.41f); lineTo(5.88f, 15.39f)
+        lineTo(5.27f, 13.93f); lineTo(2.91f, 13.44f); lineTo(2.91f, 10.56f); lineTo(5.27f, 10.07f)
+        lineTo(5.88f, 8.61f); lineTo(4.56f, 6.59f); lineTo(6.59f, 4.56f); lineTo(8.61f, 5.88f)
+        close()
+        moveTo(15f, 12f)
+        arcTo(3f, 3f, 0f, false, true, 9f, 12f)
+        arcTo(3f, 3f, 0f, false, true, 15f, 12f)
     }
     val Star: ImageVector = outlineIcon("Star") {
         moveTo(12f, 20.5f)

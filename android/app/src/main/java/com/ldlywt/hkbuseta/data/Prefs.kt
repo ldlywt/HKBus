@@ -10,10 +10,7 @@ import kotlinx.serialization.encodeToString
  * SharedPreferences supports well. Lists are
  * stored as JSON via Kotlinx Serialization.
  *
- * Field names for export/import follow the web version (savedStops,
- * savedEtas, etaFormat, ...). Internal eta keys are
- * "routeKey|co|seq"; the web format is "routeId/seq" and conversion
- * happens in [UserData].
+ * Internal eta keys are "routeKey|co|seq".
  */
 class Prefs(context: Context) {
     private val sp: SharedPreferences =

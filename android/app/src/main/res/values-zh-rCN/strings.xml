@@ -128,14 +128,6 @@
     <string name="settings_font">字体大小</string>
     <string name="settings_range">附近范围</string>
     <string name="settings_vibrate">震动</string>
-    <string name="data_import">导入数据</string>
-    <string name="export_copy">复制导出 JSON</string>
-    <string name="export_file">保存到文件</string>
-    <string name="import_file">从文件导入</string>
-    <string name="import_paste">粘贴 JSON 导入</string>
-    <string name="import_done">已导入：%1$d 个车站、%2$d 个班次</string>
-    <string name="import_failed">导入失败：%1$s</string>
-    <string name="copied">已复制</string>
     <string name="map_attribution">© OpenStreetMap 贡献者 · OpenFreeMap</string>
     <string name="headway_min">每 %1$d 分钟一班</string>
     <string name="no_timetable">今日没有时刻表。</string>
@@ -206,4 +198,6 @@
     <string name="detail_saved_this_stop">已收藏此站</string>
     <string name="detail_no_reverse">暂无对头线</string>
     <string name="detail_at_clock">%1$s 到站</string>
+    <string name="feedback">问题反馈</string>
+    <string name="github_repo">GitHub 仓库</string>
 </resources>

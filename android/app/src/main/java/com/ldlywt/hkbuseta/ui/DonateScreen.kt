@@ -47,9 +47,6 @@ import com.ldlywt.hkbuseta.R
 
 private const val KOFI_URL = "https://ko-fi.com/ldlywt"
 
-/** The author's Alipay collection code content (decoded from the QR code). */
-private const val ALIPAY_QR_URL = "https://qr.alipay.com/fkx177035pbjapxyrsyca48"
-
 /**
  * Support / donate page, opened from Settings. HKBus is free and open source
  * and every feature stays free; donations are purely voluntary, via
@@ -202,11 +199,7 @@ private fun AlipayCard() {
     SectionTitle(stringResource(R.string.donate_alipay))
     AppCard(
         modifier = Modifier.fillMaxWidth(),
-        onClick = {
-            if (!openAlipay(context)) {
-                Toast.makeText(context, failedText, Toast.LENGTH_SHORT).show()
-            }
-        },
+        onClick = { openALiPay(context, failedText) },
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -244,22 +237,21 @@ private fun AlipayCard() {
 }
 
 /**
- * Opens the author's Alipay collection page in the Alipay app via the
- * alipayqr scheme, exactly as IdeaMemo does. Returns false when Alipay
- * is not installed or the jump fails, so the caller can show a hint.
+ * Opens the author's Alipay collection page in the Alipay app, using the
+ * exact intent the author provided (same as IdeaMemo's openALiPay).
  */
-private fun openAlipay(context: Context): Boolean {
-    val qrcode = Uri.encode("$ALIPAY_QR_URL?_s=web-other")
-    val url = "intent://platformapi/startapp?saId=10000007" +
-        "&clientVersion=3.7.0.0718&qrcode=$qrcode" +
-        "&_t=${System.currentTimeMillis()}" +
-        "#Intent;scheme=alipayqr;package=com.eg.android.AlipayGphone;end"
-    return runCatching {
-        val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
-        true
-    }.getOrDefault(false)
+private fun openALiPay(activity: Context, failedText: String) {
+    val url1 =
+        "intent://platformapi/startapp?saId=10000007&" + "clientVersion=3.7.0.0718&qrcode=https%3A%2F%2Fqr.alipay.com%2Fa6x01470fhxkoehbej8yj77%3F_s" + "%3Dweb-other&_t=1472443966571#Intent;" + "scheme=alipayqr;package=com.eg.android.AlipayGphone;end"
+    val intent: Intent?
+    try {
+        intent = Intent.parseUri(url1, Intent.URI_INTENT_SCHEME)
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        activity.startActivity(intent)
+    } catch (e: Exception) {
+        e.printStackTrace()
+        Toast.makeText(activity, failedText, Toast.LENGTH_SHORT).show()
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
