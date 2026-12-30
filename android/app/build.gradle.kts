@@ -23,12 +23,6 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            // MapLibre ships a ~8-12 MB native lib per ABI. Release APKs
-            // only need real devices (arm64 + 32-bit ARM); x86/x86_64 are
-            // emulator-only and stay in debug builds.
-            ndk {
-                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
-            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -45,9 +39,27 @@ android {
     buildFeatures {
         compose = true
     }
+    // Per-ABI split APKs: MapLibre's native lib is 11.4 MB (arm64) /
+    // 8.3 MB (armeabi-v7a) uncompressed, so a single-ABI APK is several
+    // MB smaller than the universal one. Universal APK is still built
+    // for direct sharing. Debug on an x86_64 emulator: pass -PnoSplits.
+    splits {
+        abi {
+            isEnable = !project.hasProperty("noSplits")
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = true
+        }
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // Compress native libs inside the APK (extracted at install).
+            // Smaller download than page-aligned uncompressed storage;
+            // AAB distribution overrides this per-device anyway.
+            useLegacyPackaging = true
         }
     }
 }
@@ -58,7 +70,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.compose.ui:ui-graphics")
+    // ui-graphics comes transitively via ui/material3; no explicit dep.
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")

@@ -23,3 +23,12 @@
 -keepclasseswithmembers class com.ldlywt.hkbuseta.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
+
+# Strip android.util.Log calls in release (app code has none; this also
+# neuters library logging). Timber is a MapLibre transitive dep and is
+# shrunk by R8 when unplanted; do not exclude it, MapLibre calls it.
+-assumenosideeffects class android.util.Log {
+    public static *** d(...);
+    public static *** v(...);
+    public static *** i(...);
+}

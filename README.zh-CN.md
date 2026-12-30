@@ -62,6 +62,9 @@
 ./android/gradlew -p android :app:assembleDebug
 ```
 
+Release 会生成分 ABI 的 split APK（`arm64-v8a`、`armeabi-v7a`）和一个通用包；大多数手机只需 `arm64-v8a` 包，体积小几 MB。商店分发建议打 AAB（`:app:bundleRelease`），每台设备只下载自己的 ABI/语言/密度分片。x86_64 模拟器调试加 `-PnoSplits`。
+
+
 如果 `android/gradle/wrapper/gradle-wrapper.jar` 缺失，先补生成 wrapper：`cd android && gradle wrapper --gradle-version 8.9`。
 
 技术栈：Kotlin + Jetpack Compose（Material 3）、Retrofit + OkHttp + Kotlinx Serialization + Coroutines/Flow、MapLibre Android SDK + OpenFreeMap 瓦片（OpenStreetMap 数据）。路线库本地缓存并以更新标记判断刷新；简体中文站名以内置繁简字符映射即时转换，无额外依赖。包名：`com.ldlywt.hkbuseta`。

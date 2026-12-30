@@ -62,6 +62,9 @@ Requires JDK 17 and Android SDK 35; minimum Android 8.0 (API 26).
 ./android/gradlew -p android :app:assembleDebug
 ```
 
+Release builds produce per-ABI split APKs (`arm64-v8a`, `armeabi-v7a`) plus a universal APK; most phones only need the `arm64-v8a` one, which is several MB smaller. For store distribution, build an AAB (`:app:bundleRelease`) so each device downloads only its ABI/language/density slices. Debugging on an x86_64 emulator: add `-PnoSplits`.
+
+
 If `android/gradle/wrapper/gradle-wrapper.jar` is missing, regenerate the wrapper first: `cd android && gradle wrapper --gradle-version 8.9`.
 
 Stack: Kotlin + Jetpack Compose (Material 3), Retrofit + OkHttp + Kotlinx Serialization + Coroutines/Flow, MapLibre Android SDK with OpenFreeMap tiles (OpenStreetMap data). The route database is cached locally with an update-marker check; Simplified Chinese stop names are converted on-device with a built-in character mapping, no extra dependency. Package name: `com.ldlywt.hkbuseta`.
