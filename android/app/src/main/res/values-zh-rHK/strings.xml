@@ -52,8 +52,6 @@
     <string name="dark_system">跟隨系統</string>
     <string name="dark_light">淺色</string>
     <string name="dark_dark">深色</string>
-    <string name="about">關於</string>
-    <string name="about_body">Android 版（包名 com.ldlywt.hkbuseta），Kotlin + Jetpack Compose 編寫。基於開源項目 hk-independent-bus-eta（GPL-3.0，hkbus 及貢獻者）二次開發，保留原作者署名與協議。路線、車站與票價數據來自 HK Bus Crawling 數據庫；實時到站數據來自 data.gov.hk 及各營運商（九巴、城巴、嶼巴、小巴、港鐵）。</string>
     <string name="data_updated">路線數據已更新</string>
     <string name="update_data">更新路線數據</string>
     <string name="distance_m">%1$d 米</string>

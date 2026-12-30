@@ -942,29 +942,6 @@ fun SettingsScreen(
                     Text("›", color = palette.sub, fontSize = 18.sp)
                 }
             }
-            SectionTitle(stringResource(R.string.about))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                val context = LocalContext.current
-                val versionName = remember(context) {
-                    runCatching {
-                        context.packageManager
-                            .getPackageInfo(context.packageName, 0).versionName
-                    }.getOrNull() ?: ""
-                }
-                Text(
-                    "HKBus V$versionName",
-                    color = palette.ink,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    stringResource(R.string.about_body),
-                    color = palette.sub,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                )
-            }
             Spacer(Modifier.height(16.dp))
             AppCard(modifier = Modifier.fillMaxWidth()) {
                 Column {

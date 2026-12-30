@@ -52,8 +52,6 @@
     <string name="dark_system">System</string>
     <string name="dark_light">Light</string>
     <string name="dark_dark">Dark</string>
-    <string name="about">About</string>
-    <string name="about_body">Android version (package com.ldlywt.hkbuseta) built with Kotlin + Jetpack Compose. Based on the open-source hk-independent-bus-eta (GPL-3.0) by hkbus and contributors; original attribution and licence are kept. Route, stop and fare data come from the HK Bus Crawling database; live ETA from data.gov.hk and the operators (KMB, Citybus, NLB, GMB, MTR).</string>
     <string name="data_updated">Route data updated</string>
     <string name="update_data">Update route data</string>
     <string name="distance_m">%1$d m</string>
