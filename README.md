@@ -10,6 +10,9 @@ A free and open-source Hong Kong public transport arrival app — buses, green m
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-HK.md)
 
+[![Download APK (CN mirror)](https://img.shields.io/badge/Download-CN%20mirror%20APK-0284C7?style=flat-square&logo=android&logoColor=white)](https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR)
+[![GitHub Release](https://img.shields.io/badge/GitHub-Release-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/ldlywt/HkBus/releases)
+
 [![License](https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)

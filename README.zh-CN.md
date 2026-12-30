@@ -10,6 +10,9 @@
 
 [English](README.md) · **简体中文** · [繁體中文](README.zh-HK.md)
 
+[![下载 APK（国内镜像）](https://img.shields.io/badge/%E4%B8%8B%E8%BD%BD-%E5%9B%BD%E5%86%85%E9%95%9C%E5%83%8F%20APK-0284C7?style=flat-square&logo=android&logoColor=white)](https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR)
+[![GitHub 发行版](https://img.shields.io/badge/GitHub-%E5%8F%91%E8%A1%8C%E7%89%88-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/ldlywt/HkBus/releases)
+
 [![License](https://img.shields.io/badge/license-GPL--3.0-orange?style=flat-square)](LICENSE)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?style=flat-square&logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
