@@ -46,14 +46,18 @@ export default RouteNo;
 const rootSx = (fontSize?: string): SxProps<Theme> => {
   return {
     lineHeight: "normal",
-    display: "inline",
+    display: "inline-block",
+    backgroundColor: (theme: Theme) => theme.palette.background.contrast,
+    color: (theme: Theme) => theme.palette.primary.main,
+    borderRadius: "12px",
+    padding: "4px 10px",
+    fontWeight: 800,
+    textAlign: "center",
     "& > span:nth-of-type(1)": {
-      fontSize: fontSize || "2em",
-      fontFamily: '"Oswald", sans-serif',
+      fontSize: fontSize || "1.5em",
     },
     "& > span:nth-of-type(2)": {
-      fontSize: "1.6em",
-      fontFamily: '"Oswald", sans-serif',
+      fontSize: "1.15em",
     },
     whiteSpace: "nowrap",
   };

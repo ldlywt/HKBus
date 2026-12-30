@@ -1,22 +1,30 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import resources from "./i18n/translation";
+import type { Language } from "./data";
 
-const getSavedLang = (): "zh" | "en" | undefined => {
+const LANGUAGES: Language[] = ["zh", "zh-hans", "en"];
+
+const getSavedLang = (): Language | undefined => {
   const savedLang = localStorage.getItem("lang");
-  if ("zh" === savedLang || "en" === savedLang) {
-    return savedLang;
-  }
-  return undefined;
+  return LANGUAGES.includes(savedLang as Language)
+    ? (savedLang as Language)
+    : undefined;
 };
 
-const DEFAULT_LANG =
-  getSavedLang() ??
-  (window.location.pathname.slice(1, 3) === "en" ? "en" : "zh");
+const getPathLang = (): Language => {
+  const path = window.location.pathname;
+  if (path.startsWith("/zh-hans")) return "zh-hans";
+  if (path.startsWith("/en")) return "en";
+  return "zh";
+};
+
+const DEFAULT_LANG = getSavedLang() ?? getPathLang();
 
 i18n.use(initReactI18next).init({
   resources,
-  supportedLngs: ["en", "zh"] as ["en", "zh"],
+  supportedLngs: LANGUAGES,
+  fallbackLng: "zh",
   lowerCaseLng: true,
   lng: DEFAULT_LANG,
   nsSeparator: false,

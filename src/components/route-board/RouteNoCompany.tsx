@@ -16,7 +16,7 @@ const RouteNoCompany = ({ route }: RouteNoCompanyProps) => {
   return (
     <Box overflow="hidden">
       <RouteNo
-        routeNo={language === "zh" ? t(routeNo) : routeNo}
+        routeNo={language !== "en" ? t(routeNo) : routeNo}
         fontSize={route[1].co[0] === "mtr" ? "1.6em" : undefined}
       />
       {parseInt(serviceType, 10) >= 2 && (

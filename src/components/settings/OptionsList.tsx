@@ -297,17 +297,8 @@ const OptionsList = ({ goToManage }: OptionsListProps) => {
 export default OptionsList;
 
 const ListSx: SxProps<Theme> = {
-  "& .MuiAvatar-colorDefault": {
-    color: (theme) =>
-      theme.palette.mode === "dark"
-        ? theme.palette.background.default
-        : "white",
-  },
   "& .MuiSlider-colorPrimary": {
-    color: (theme) =>
-      theme.palette.mode === "dark"
-        ? "rgba(255, 255, 255, 0.7)"
-        : "rgba(0, 0, 0, 0.6)",
+    color: (theme) => theme.palette.primary.main,
   },
   overflow: "scroll",
 };

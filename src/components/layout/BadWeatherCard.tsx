@@ -44,10 +44,14 @@ const adverseWCode = ["TC8NE", "TC8SE", "TC8NW", "TC8SW", "TC9", "TC10"];
 const adverseRCode = ["WARINR", "WRAINB"];
 
 const rootSx: SxProps<Theme> = {
-  borderRadius: (theme) => theme.shape.borderRadius,
+  borderRadius: "14px",
+  border: "none",
+  backgroundColor: (theme) => theme.palette.background.contrast,
+  color: (theme) => theme.palette.primary.main,
+  margin: "0 16px 10px",
   cursor: "pointer",
   px: 2,
-  py: 1,
+  py: 1.25,
   display: "flex",
   alignItems: "center",
   textAlign: "left",

@@ -78,7 +78,7 @@ export const useStopEtas = ({
           ...routeList[id],
           seq: parseInt(seq, 10),
           stopList,
-          language,
+          language: language === "en" ? "en" : "zh",
           holidays,
           serviceDayMap,
         })

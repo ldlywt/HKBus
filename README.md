@@ -1,14 +1,26 @@
 # 香港 - 獨立巴士預報 HK Bus ETA
 
-[![React](https://badges.aleen42.com/src/react.svg)](http://reactjs.org/) 
+[![React](https://badges.aleen42.com/src/react.svg)](http://reactjs.org/)
 [![Test](https://github.com/hkbus/hk-independent-bus-eta/actions/workflows/node.js.yml/badge.svg)](https://hkbus.app)
-
 
 無廣告的巴士預報站整合了香港巴士（九巴、龍運、城巴、嶼巴、港鐵巴士）、綠色小巴、輕鐵及港鐵的到站預報，介面清晣直接，力求讓用戶快速獲得所需資訊。
 
 An ad-free bus ETA site for Hong Kong, with arrival times from KMB, LWB, CTB, NLB, green minibus, light rail, and MTR, with a clutter-free UI that lets you get what you need, fast.
 
+## About this fork 關於此 Fork
+
+This repository is a fork of [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta), modified by [ldlywt](https://github.com/ldlywt). It remains licensed under **GPL-3.0** (see [LICENSE](LICENSE)), with the original authors' attribution kept below.
+
+Changes in this fork:
+
+- **IdeaMemo-style UI**: light grey background, white rounded cards, warm-orange accent (five switchable theme colours in Settings), minimal outline icons, system default font.
+- **Simplified Chinese （简体中文）** in addition to Traditional Chinese and English. UI strings are generated offline with OpenCC (`scripts/generate-zh-hans.py`); stop/destination names from the data are converted at runtime with a bundled character map, no extra dependency.
+- Bottom navigation reorganised to Home / Search / Stops / Plan / Settings (Notices and Heart moved into Settings).
+
+本倉庫是 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的 fork，由 [ldlywt](https://github.com/ldlywt) 二次開發，繼續以 **GPL-3.0** 授權（見 [LICENSE](LICENSE)），並保留原作者署名（見下方 Contributors）。改動包括：IdeaMemo 風格 UI（淺灰底、白卡片、暖橙主題色，設定內可切換五色、極簡線條圖標、系統默認字體）、新增簡體中文（界面文案由 OpenCC 離線生成，站名/目的地以內置字符映射即時轉換）、底部導航改為首頁/搜尋/車站/規劃/設定（通告與 Heart 移入設定）。
+
 ## 常見問題 FAQ
+
 [常見問題 FAQ](https://github.com/hkbus/hk-independent-bus-eta/wiki/%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C-FAQ)
 
 ## 資料來源 Data Sources
@@ -19,7 +31,7 @@ ETA data is from [DATA.GOV.HK](https://data.gov.hk), [Common Data Spatial Infras
 
 ## Note
 
-The project is a [React](https://reactjs.org/) web app with [Material-UI](https://material-ui.com/). You can clone the project and host it by your own, for personal use. Please note that there are specific setups for `package.json` (i.e., ***homepage***) and Google Analytics Measure ID in `public/index.html`.
+The project is a [React](https://reactjs.org/) web app with [Material-UI](https://material-ui.com/). You can clone the project and host it by your own, for personal use. Please note that there are specific setups for `package.json` (i.e., **_homepage_**) and Google Analytics Measure ID in `public/index.html`.
 
 ## Docker
 
@@ -99,7 +111,7 @@ Project owner [chunlaw](https://github.com/chunlaw) is the initiator of the whol
 
 [louiscklaw](https://github.com/louiscklaw)
 
-[lzwn128](https://github.com/lzwn128 )
+[lzwn128](https://github.com/lzwn128)
 
 [sdip15fa](https://github.com/sdip15fa)
 

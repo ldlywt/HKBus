@@ -11,11 +11,11 @@ import { Link } from "react-router-dom";
 import RouteTerminus from "./RouteTerminus";
 import RouteNoCompany from "./RouteNoCompany";
 import { Close as CloseIcon } from "@mui/icons-material";
-import { grey } from "@mui/material/colors";
 import { RouteListEntry } from "hk-bus-eta";
 import { useTranslation } from "react-i18next";
 import useLanguage from "../../hooks/useTranslation";
 import { toProperCase } from "../../utils";
+import { localize } from "../../i18n/zhHans";
 
 interface RouteRowProps {
   route: [string, RouteListEntry];
@@ -33,19 +33,19 @@ const RouteRow = ({ route, onClick, style, onRemove }: RouteRowProps) => {
   // name, instead of the disjoint visual fragments a screen reader would
   // otherwise stitch together.
   const routeLabel = `${t("路線")} ${routeNo} ${t("往")} ${toProperCase(
-    route[1].dest[language]
-  )}, ${t("由")} ${toProperCase(route[1].orig[language])}`;
+    localize(route[1].dest, language)
+  )}, ${t("由")} ${toProperCase(localize(route[1].orig, language))}`;
 
   return (
     <Link
       // for SEO, not for click — hidden from the a11y tree to avoid a
       // duplicate, unlabelled tab stop over the same row.
       to={`/${language}/route/${route[0].toLowerCase()}`}
-      style={style}
+      style={{ ...style, padding: "4px 16px", boxSizing: "border-box" }}
       tabIndex={-1}
       aria-hidden="true"
     >
-      <Card variant="outlined" key={route[0]} square sx={rootSx}>
+      <Card key={route[0]} sx={rootSx}>
         <CardActionArea onClick={onClick} aria-label={routeLabel}>
           <CardContent sx={cardContentSx}>
             <RouteNoCompany route={route} />
@@ -69,15 +69,20 @@ const rootSx: SxProps<Theme> = {
   display: "flex",
   alignItems: "center",
   height: "100%",
-  borderBottomWidth: "1px",
-  borderBottomStyle: "solid",
-  borderBlockColor: (t) => (t.palette.mode === "dark" ? grey[900] : grey[200]),
+  borderRadius: "18px",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
 };
 
 const cardContentSx: SxProps<Theme> = {
   display: "grid",
-  gridTemplateColumns: "25% 65%",
-  py: 0.5,
+  gridTemplateColumns: "minmax(72px, auto) 1fr",
+  gap: 1.5,
+  py: 1,
   px: 2,
   alignItems: "center",
+  width: "100%",
 };

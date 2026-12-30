@@ -17,6 +17,7 @@ import {
   Lens as LensIcon,
 } from "@mui/icons-material";
 import useLanguage from "../../../hooks/useTranslation";
+import { localize } from "../../../i18n/zhHans";
 import { CircularProgress } from "../../Progress";
 
 interface JourneyTimePanelProps {
@@ -133,7 +134,7 @@ const JourneyTimePanel = ({ routeId, stopId }: JourneyTimePanelProps) => {
                   optional={optional}
                   sx={idx < startSeq ? beforeStartSx : undefined}
                 >
-                  {stopList[stop].name[lang]}
+                  {localize(stopList[stop].name, lang)}
                 </StepLabel>
               </Step>
             );

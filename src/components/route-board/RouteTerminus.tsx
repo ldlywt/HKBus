@@ -3,6 +3,7 @@ import { Box, SxProps, Theme, Typography } from "@mui/material";
 import { toProperCase } from "../../utils";
 import { RouteListEntry } from "hk-bus-eta";
 import useLanguage from "../../hooks/useTranslation";
+import { localize } from "../../i18n/zhHans";
 
 interface RouteTerminus {
   terminus: RouteListEntry;
@@ -17,12 +18,12 @@ const RouteTerminus = ({ terminus }: RouteTerminus) => {
       <Box sx={fromToWrapperSx}>
         <span>{`${t("往")} `}</span>
         <Typography component="h3" variant="h6" sx={destinationSx}>
-          {toProperCase(terminus.dest[language])}
+          {toProperCase(localize(terminus.dest, language))}
         </Typography>
       </Box>
       <Box sx={fromWrapperSx}>
         <Typography variant="body2">
-          {toProperCase(terminus.orig[language])}
+          {toProperCase(localize(terminus.orig, language))}
         </Typography>
       </Box>
     </Box>

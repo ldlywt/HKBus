@@ -130,7 +130,7 @@ const BaseMap = ({
   const labelTileUrl = useMemo(() => {
     const tmpl = import.meta.env.VITE_MAP_LABEL_URL as string | undefined;
     if (!tmpl) return undefined;
-    return tmpl.replace("{lang}", language === "zh" ? "tc" : "en");
+    return tmpl.replace("{lang}", language !== "en" ? "tc" : "en");
   }, [language]);
 
   const mapStyle = useMemo(

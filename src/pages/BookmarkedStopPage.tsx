@@ -53,9 +53,7 @@ const BookmarkedStop = () => {
   const bgColor = useCallback(
     (theme: Theme) => {
       if (stopTab === "") return "unset";
-      return theme.palette.mode === "dark"
-        ? theme.palette.background.default
-        : "white";
+      return theme.palette.background.default;
     },
     [stopTab]
   );

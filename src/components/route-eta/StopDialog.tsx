@@ -23,6 +23,7 @@ import DbContext from "../../context/DbContext";
 import CollectionContext from "../../CollectionContext";
 import AppContext from "../../context/AppContext";
 import { useNavigate } from "react-router-dom";
+import { localize } from "../../i18n/zhHans";
 
 interface StopDialogProps {
   open: boolean;
@@ -71,7 +72,7 @@ const StopDialog = ({ open, stops, onClose }: StopDialogProps) => {
           <IconButton onClick={() => updateSavedStops(stops[0].join("|"))}>
             {bookmarked ? <BookmarkIcon /> : <BookmarkBorderIcon />}
           </IconButton>
-          {stopList[stops[0][1]]?.name[language]}
+          {localize(stopList[stops[0][1]]?.name, language)}
           &nbsp;&nbsp;
           <IconButton onClick={handleClickDirection}>
             <DirectionsIcon />

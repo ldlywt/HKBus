@@ -9,6 +9,7 @@ import { getPlatformSymbol, getLineColor } from "../../utils";
 import useLanguage from "../../hooks/useTranslation";
 import DbContext from "../../context/DbContext";
 import { DoubleTrainIcon, SingleTrainIcon } from "../home/SuccinctEtas";
+import { localize } from "../../i18n/zhHans";
 
 interface TimeReportProps {
   routeId: string;
@@ -66,9 +67,9 @@ const TimeReport = ({
     } else if (
       etas.length > 0 &&
       etas.every((e) => !e.eta) &&
-      etas[0].remark[language]
+      localize(etas[0].remark, language)
     ) {
-      return etas[0].remark[language];
+      return localize(etas[0].remark, language);
     } else if (etas.length === 0 || etas.every((e) => !e.eta)) {
       return t("未有班次資料");
     }
@@ -91,7 +92,7 @@ const TimeReport = ({
     <Box sx={containerSx} {...liveProps}>
       {showStopName && (
         <Typography variant="caption">
-          {stopList[stopId].name[language]}
+          {localize(stopList[stopId].name, language)}
         </Typography>
       )}
       {noScheduleRemark}
@@ -209,7 +210,7 @@ const EtaLine = ({
         />
         {isTrain && " "}
         {!isTrain && <>&emsp;</>}
-        {branchRoute && dest[language]}
+        {branchRoute && localize(dest, language)}
       </Box>
     </Typography>
   );
@@ -220,7 +221,7 @@ interface EtaRemarkProps {
   co: Eta["co"];
   route: string;
   platformMode: boolean;
-  language: "zh" | "en";
+  language: "zh" | "zh-hans" | "en";
 }
 
 const EtaRemark = ({
@@ -234,7 +235,7 @@ const EtaRemark = ({
 
   const isTrain = co === "mtr" || co === "lightRail";
   if (!isTrain) {
-    return remark[language];
+    return localize(remark, language);
   }
 
   const parts: string[] = [];
@@ -242,7 +243,7 @@ const EtaRemark = ({
   let trains = "";
 
   // the parser only works with en but zh can be used as fallback for display anyway
-  (remark.en || remark[language]).split(" - ").forEach((part, i) => {
+  (remark.en || localize(remark, language)).split(" - ").forEach((part, i) => {
     // retrieve single digit numerical string from remark as a circle text
     const platform = [...(part.matchAll(/^Platform (\d+)$/g) ?? [])][0] || [];
     // replace only when single occurrence of single digit numerical string
@@ -260,7 +261,7 @@ const EtaRemark = ({
       return;
     }
 
-    parts.push(remark[language].split(" - ")[i]);
+    parts.push(localize(remark, language).split(" - ")[i]);
   });
 
   return (

@@ -18,6 +18,7 @@ import SelfCircle from "./SelfCircle";
 import CompassControl from "./CompassControl";
 import CenterControl from "./CenterControl";
 import { useImperativeMap } from "./useImperativeMap";
+import { localize } from "../../../i18n/zhHans";
 
 /**
  * Map view for the route-search results screen.
@@ -174,7 +175,7 @@ const BusRoute = ({
                 passed ? classes.passed : ""
               } lv-${lv}`}
               style={{ width: 25, height: 41, cursor: "pointer" }}
-              alt={`${idx}. ${routeNo} - ${stop.name[language]}`}
+              alt={`${idx}. ${routeNo} - ${localize(stop.name, language)}`}
               onClick={() => onMarkerClick(routeId, idx)}
             />
           </Marker>
@@ -369,6 +370,9 @@ const classes = {
 // itself inside this Box.
 const rootSx: SxProps<Theme> = {
   height: "35vh",
+  margin: "12px 16px 0",
+  borderRadius: "18px",
+  overflow: "hidden",
   filter: (theme) =>
     theme.palette.mode === "dark" ? "brightness(0.8)" : "none",
   // Two layers of explicit 35vh (on the Box and on the inner map

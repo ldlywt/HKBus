@@ -41,7 +41,7 @@ const RouteNumPad = ({ possibleChar }: { possibleChar: string[] }) => {
     useContext(AppContext);
 
   return (
-    <Grid container spacing={0}>
+    <Grid container spacing={0.75}>
       {numPadOrder.split("").map((k) => (
         <Grid item xs={4} key={"input-" + k}>
           <KeyButton
@@ -112,8 +112,9 @@ const rootSx: SxProps<Theme> = {
   background: (theme) => theme.palette.background.default,
   display: "flex",
   flexDirection: "row",
-  // TODO: increase to 258px or enable scroll
-  height: "248px",
+  height: "240px",
+  padding: "8px 12px 12px",
+  gap: 1,
   minHeight: "62px",
   justifyContent: "space-around",
   overflow: "hidden",
@@ -124,7 +125,8 @@ const buttonSx: SxProps<Theme> = {
   color: (theme) => theme.palette.text.primary,
   width: "100%",
   fontSize: "1.8em",
-  borderRadius: "unset",
+  borderRadius: "12px",
+  boxShadow: "none",
   "&:selected": {
     color: (theme) => theme.palette.text.primary,
   },
@@ -134,11 +136,11 @@ const buttonSx: SxProps<Theme> = {
 };
 
 const numberSx: SxProps<Theme> = {
-  height: "62px",
+  height: "52px",
 };
 
 const alphabetSx: SxProps<Theme> = {
-  height: "52px",
+  height: "46px",
 };
 
 const alphabetPadContainerSx: SxProps<Theme> = {

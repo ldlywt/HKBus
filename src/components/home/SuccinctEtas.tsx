@@ -8,6 +8,7 @@ import { Schedule as ScheduleIcon } from "@mui/icons-material";
 import useLanguage from "../../hooks/useTranslation";
 import { getPlatformSymbol } from "../../utils";
 import DbContext from "../../context/DbContext";
+import { localize } from "../../i18n/zhHans";
 
 interface SuccinctEtasProps {
   routeId: string;
@@ -43,7 +44,7 @@ const SuccinctEtas = ({
         (new Date(eta.eta).getTime() - new Date().getTime()) / 60 / 1000
       );
       if (!Number.isInteger(waitTime)) {
-        return eta.remark[language];
+        return localize(eta.remark, language);
       }
 
       const { remark } = eta;
@@ -72,7 +73,7 @@ const SuccinctEtas = ({
             </>
           )}
           {platformSymbol}
-          {eta.co === "mtr" && eta.dest[language] + " "}
+          {eta.co === "mtr" && localize(eta.dest, language) + " "}
           {trains.length === 1 && <SingleTrainIcon />}
           {trains.length === 2 && <DoubleTrainIcon />}
         </>
@@ -203,7 +204,7 @@ const secondarySx: SxProps<Theme> = {
 };
 
 const waitTimeSx: SxProps<Theme> = {
-  fontSize: "1.1em",
-  fontWeight: "700",
-  color: "#088bce",
+  fontSize: "1.6em",
+  fontWeight: "800",
+  lineHeight: 1.1,
 };

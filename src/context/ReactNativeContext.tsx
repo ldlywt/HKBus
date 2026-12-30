@@ -9,6 +9,7 @@ import AppContext from "./AppContext";
 import { useTranslation } from "react-i18next";
 import useLanguage from "../hooks/useTranslation";
 import DbContext from "./DbContext";
+import { localize } from "../i18n/zhHans";
 
 declare global {
   interface Window {
@@ -119,7 +120,7 @@ export const ReactNativeContextProvider = ({
           value: {
             ...stop.location,
             body: t("到站了"),
-            title: stop.name[language],
+            title: localize(stop.name, language),
             stopId,
           },
         })

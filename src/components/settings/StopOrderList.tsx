@@ -12,6 +12,7 @@ import { ManageMode } from "../../data";
 import useLanguage from "../../hooks/useTranslation";
 import DbContext from "../../context/DbContext";
 import CollectionContext from "../../CollectionContext";
+import { localize } from "../../i18n/zhHans";
 
 const StopOrderList = ({ mode }: { mode: ManageMode }) => {
   const {
@@ -113,7 +114,7 @@ const DraggableListItem = ({
         >
           <Box>
             <Typography variant="body1">
-              {stopList[stopId]?.name[language]}
+              {localize(stopList[stopId]?.name, language)}
             </Typography>
           </Box>
           {mode === "order" && <DragHandleIcon />}

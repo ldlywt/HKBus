@@ -56,7 +56,7 @@ const Header = () => {
   const prevPathRef = useRef<string>(location.pathname);
   const switchedTab = useRef<boolean>(false);
 
-  const handleLanguageChange = (lang: "zh" | "en") => {
+  const handleLanguageChange = (lang: "zh" | "zh-hans" | "en") => {
     vibrate(vibrateDuration);
     navigate(location.pathname.replace("/" + language, "/" + lang), {
       replace: true,
@@ -218,7 +218,7 @@ const Header = () => {
             onClick={() =>
               openUrl(
                 `https://www.hko.gov.hk/${
-                  language === "zh" ? "tc" : "en"
+                  language !== "en" ? "tc" : "en"
                 }/detail.htm`
               )
             }
@@ -242,14 +242,22 @@ const Header = () => {
         )}
         <Button
           sx={languageSx}
-          onClick={() => handleLanguageChange(language === "zh" ? "en" : "zh")}
+          onClick={() =>
+            handleLanguageChange(
+              language === "zh"
+                ? "zh-hans"
+                : language === "zh-hans"
+                  ? "en"
+                  : "zh"
+            )
+          }
           id="lang-selector"
           variant="text"
           disableElevation
           disableRipple
           aria-label="Language button"
         >
-          {language !== "zh" ? "繁" : "En"}
+          {language === "zh" ? "简" : language === "zh-hans" ? "En" : "繁"}
         </Button>
         <IconButton
           onClick={() => {
@@ -285,6 +293,16 @@ const rootSx: SxProps<Theme> = {
   },
   display: "flex",
   justifyContent: "space-between",
+  gap: 1,
+  px: 2,
+  py: 1,
+  backgroundColor: (theme) => theme.palette.background.default,
+  "& .MuiIconButton-root": {
+    backgroundColor: (theme) => theme.palette.background.paper,
+    borderRadius: "12px",
+    width: 36,
+    height: 36,
+  },
 };
 
 const appTitleSx: SxProps<Theme> = {
@@ -298,18 +316,17 @@ const appTitleSx: SxProps<Theme> = {
 };
 
 const searchRouteInputSx: SxProps<Theme> = {
-  maxWidth: "100px",
+  maxWidth: "120px",
+  flex: 1,
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "999px",
+  px: 1.5,
+  py: 0.5,
+  "&:before, &:after": {
+    display: "none",
+  },
   "& input": {
     textAlign: "center",
-  },
-  "& input::before": {
-    borderBottom: (theme) => `1px ${theme.palette.text.primary} solid`,
-  },
-  "&.Mui-focused": {
-    "::after": {
-      borderBottomColor: ({ palette }) =>
-        palette.mode === "dark" ? palette.primary.main : palette.text.primary,
-    },
   },
 };
 
@@ -321,15 +338,17 @@ const weatherPanelSx: SxProps<Theme> = {
 const funcPanelSx: SxProps<Theme> = {
   display: "flex",
   alignItems: "center",
-  opacity: 0.7,
+  gap: 0.5,
 };
 
 const languageSx: SxProps<Theme> = {
-  color: (theme) => theme.palette.text.primary,
+  color: (theme) => theme.palette.primary.main,
+  backgroundColor: (theme) => theme.palette.background.paper,
   minWidth: "40px",
+  height: 36,
   p: 1,
-  borderRadius: 5,
-  fontWeight: 900,
+  borderRadius: "12px",
+  fontWeight: 700,
   textTransform: "none",
 };
 

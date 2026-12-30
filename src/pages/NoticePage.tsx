@@ -3,6 +3,7 @@ import { Fragment, useEffect, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import useLanguage from "../hooks/useTranslation";
+import { toSimplified } from "../i18n/zhHans";
 
 interface NoticeType {
   ChinShort: string;
@@ -47,7 +48,11 @@ const Notice = () => {
                 ),
               }}
             >
-              {language === "zh" ? ChinText : EngText}
+              {language === "en"
+                ? EngText
+                : language === "zh-hans"
+                  ? toSimplified(ChinText)
+                  : ChinText}
             </ReactMarkdown>
           </Paper>
         </Fragment>

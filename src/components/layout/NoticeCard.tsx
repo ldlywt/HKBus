@@ -18,6 +18,7 @@ import { Language } from "../../data";
 import { Close as CloseIcon } from "@mui/icons-material";
 import AppContext from "../../context/AppContext";
 import SwipeableViews from "react-swipeable-views";
+import { localize, localizeList } from "../../i18n/zhHans";
 
 interface NoticeCardState {
   id: string;
@@ -50,7 +51,7 @@ const NoticeCard = () => {
       if (iOSRNWebView() && !state[idx].enableLinkInIos) {
         return;
       }
-      openUrl(state[idx].link[language]);
+      openUrl(localize(state[idx].link, language));
     },
     [language, openUrl, state]
   );
@@ -126,7 +127,9 @@ const NoticeCard = () => {
           {state.map((notice, idx) => (
             <Tab
               key={`notice-tab-${idx}`}
-              aria-label={notice.content[language][0] ?? String(idx + 1)}
+              aria-label={
+                localizeList(notice.content, language)[0] ?? String(idx + 1)
+              }
               label={""}
               value={idx}
             />
@@ -146,7 +149,7 @@ const NoticeCard = () => {
                 <WarnIcon color="warning" />
               )}
               <Box onClick={handleClick(viewIdx)} sx={{ cursor: "pointer" }}>
-                {notice.content[language].map((v, idx) => (
+                {localizeList(notice.content, language).map((v, idx) => (
                   <Typography key={`_notice-${idx}`} variant="subtitle2">
                     {v}
                   </Typography>
@@ -170,9 +173,16 @@ const NoticeCard = () => {
 export default NoticeCard;
 
 const rootSx: SxProps<Theme> = {
-  borderRadius: (theme) => theme.shape.borderRadius,
+  borderRadius: "14px",
+  border: "none",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  margin: "0 16px 10px",
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
   px: 2,
-  py: 1,
+  py: 1.25,
   alignItems: "center",
   textAlign: "left",
   gap: 2,

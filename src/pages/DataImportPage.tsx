@@ -125,6 +125,7 @@ const DataImport = () => {
       numPadOrder: obj.numPadOrder ?? "123456789c0b",
       etaFormat: obj.etaFormat ?? "diff",
       _colorMode: obj._colorMode ?? "system",
+      themeColor: obj.themeColor ?? "#F2762E",
       energyMode: obj.energyMode ?? false,
       platformMode: obj.platformMode ?? false,
       vibrateDuration: obj.vibrateDuration ?? 1,

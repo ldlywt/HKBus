@@ -87,8 +87,7 @@ const Support = () => {
 export default Support;
 
 const paperSx: SxProps<Theme> = {
-  background: (theme) =>
-    theme.palette.mode === "dark" ? theme.palette.background.default : "white",
+  background: (theme) => theme.palette.background.default,
   textAlign: "center",
   display: "flex",
   flexDirection: "column",
@@ -97,7 +96,6 @@ const paperSx: SxProps<Theme> = {
   flex: 1,
   gap: 5,
   "& .MuiAvatar-colorDefault": {
-    color: (t) =>
-      t.palette.mode === "dark" ? t.palette.background.default : "white",
+    color: (t) => t.palette.background.default,
   },
 };

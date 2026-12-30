@@ -25,7 +25,7 @@ export const useEtas = (routeId: string, disable: boolean = false) => {
       ...routeObj,
       seq: parseInt(seq, 10),
       stopList,
-      language,
+      language: language === "en" ? "en" : "zh",
       holidays,
       serviceDayMap,
     }).then((_etas) => {

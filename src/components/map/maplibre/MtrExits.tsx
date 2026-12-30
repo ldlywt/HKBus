@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Marker, useMap } from "react-map-gl/maplibre";
 import useLanguage from "../../../hooks/useTranslation";
+import { localize } from "../../../i18n/zhHans";
 
 interface MtrExit {
   name: {
@@ -112,7 +113,7 @@ const MtrExits = () => {
               <div
                 className="mtr-exit"
                 style={{ width: 15, height: 12 }}
-                aria-label={exit.name[language]}
+                aria-label={localize(exit.name, language)}
               />
             </Marker>
           )}

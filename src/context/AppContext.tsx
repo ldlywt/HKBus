@@ -16,7 +16,7 @@ import {
 } from "../utils";
 import { produce, freeze } from "immer";
 import type { Location as GeoLocation } from "hk-bus-eta";
-import { ETA_FORMAT_NEXT_TYPES } from "../constants";
+import { ETA_FORMAT_NEXT_TYPES, THEME_COLORS } from "../constants";
 import { useTranslation } from "react-i18next";
 import {
   BusSortOrder,
@@ -24,12 +24,18 @@ import {
   EtaFormat,
   Language,
   NumPadOrder,
+  ThemeColor,
 } from "../data";
 import { DeviceOrientationPermission } from "react-world-compass";
 import useLanguage from "../hooks/useTranslation";
 
 type GeoPermission =
-  "opening" | "force-opening" | "granted" | "denied" | "closed" | null;
+  | "opening"
+  | "force-opening"
+  | "granted"
+  | "denied"
+  | "closed"
+  | null;
 
 export interface AppState {
   searchRoute: string;
@@ -61,6 +67,10 @@ export interface AppState {
    */
   etaFormat: EtaFormat;
   _colorMode: ColorMode;
+  /**
+   * accent / theme colour (IdeaMemo-style five colours)
+   */
+  themeColor: ThemeColor;
   /**
    * energy saving mode
    */
@@ -130,6 +140,7 @@ interface AppContextValue extends AppState {
   toggleNumPadOrder: () => void;
   toggleEtaFormat: () => void;
   toggleColorMode: () => void;
+  setThemeColor: (themeColor: ThemeColor) => void;
   toggleEnergyMode: () => void;
   togglePlatformMode: () => void;
   toggleVibrateDuration: () => void;
@@ -182,6 +193,10 @@ const isCompassPermission = (
   input: unknown
 ): input is DeviceOrientationPermission => {
   return input === "granted" || input === "denied" || input === "default";
+};
+
+const isThemeColor = (input: unknown): input is ThemeColor => {
+  return (THEME_COLORS as readonly string[]).includes(input as string);
 };
 
 export const isBusSortOrder = (input: unknown): input is BusSortOrder => {
@@ -243,6 +258,9 @@ export const AppContextProvider = ({ children }: AppContextProviderProps) => {
       _colorMode: isColorMode(devicePreferColorScheme)
         ? devicePreferColorScheme
         : "dark",
+      themeColor: isThemeColor(localStorage.getItem("themeColor"))
+        ? (localStorage.getItem("themeColor") as ThemeColor)
+        : THEME_COLORS[0],
       energyMode: !!JSON.parse(localStorage.getItem("energyMode") ?? "false"),
       platformMode: !!JSON.parse(
         localStorage.getItem("platformMode") ?? "false"
@@ -503,6 +521,14 @@ export const AppContextProvider = ({ children }: AppContextProviderProps) => {
             break;
         }
         state._colorMode = colorMode;
+      })
+    );
+  }, []);
+
+  const setThemeColor = useCallback((themeColor: ThemeColor) => {
+    setStateRaw(
+      produce((state: State) => {
+        state.themeColor = themeColor;
       })
     );
   }, []);
@@ -776,6 +802,12 @@ export const AppContextProvider = ({ children }: AppContextProviderProps) => {
   }, [state._colorMode]);
 
   useEffect(() => {
+    if (state.themeColor) {
+      localStorage.setItem("themeColor", state.themeColor);
+    }
+  }, [state.themeColor]);
+
+  useEffect(() => {
     localStorage.setItem("energyMode", JSON.stringify(state.energyMode));
   }, [state.energyMode]);
 
@@ -854,6 +886,7 @@ export const AppContextProvider = ({ children }: AppContextProviderProps) => {
       toggleNumPadOrder,
       toggleEtaFormat,
       toggleColorMode,
+      setThemeColor,
       toggleEnergyMode,
       togglePlatformMode,
       toggleVibrateDuration,
@@ -887,6 +920,7 @@ export const AppContextProvider = ({ children }: AppContextProviderProps) => {
       toggleNumPadOrder,
       toggleEtaFormat,
       toggleColorMode,
+      setThemeColor,
       toggleEnergyMode,
       togglePlatformMode,
       toggleVibrateDuration,

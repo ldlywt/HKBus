@@ -8,6 +8,7 @@ import TimetableButton from "./TimeTableButton";
 import RouteStarButton from "./RouteStarButton";
 import useLanguage from "../../hooks/useTranslation";
 import DbContext from "../../context/DbContext";
+import { localize } from "../../i18n/zhHans";
 
 interface RouteHeaderProps {
   routeId: string;
@@ -31,8 +32,8 @@ const RouteHeader = ({ routeId, stopId }: RouteHeaderProps) => {
           <RouteStarButton routeId={routeId} />
         </Box>
         <Typography component="h2" variant="caption" align="center">
-          {t("往")} {toProperCase(dest[language])}{" "}
-          {nlbId ? t("由") + " " + toProperCase(orig[language]) : ""}
+          {t("往")} {toProperCase(localize(dest, language))}{" "}
+          {nlbId ? t("由") + " " + toProperCase(localize(orig, language)) : ""}
         </Typography>
       </Box>
       <Box sx={rightColumnSx}>
@@ -49,7 +50,14 @@ const PaperSx: SxProps<Theme> = {
   display: "flex",
   alignItems: "stretch",
   textAlign: "center",
-  background: "transparent",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "20px",
+  margin: "12px 16px 0",
+  padding: "12px 8px",
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
 };
 
 const centerColumnSx: SxProps<Theme> = {

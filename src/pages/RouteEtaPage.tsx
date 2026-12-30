@@ -29,6 +29,7 @@ import {
 import useLanguage from "../hooks/useTranslation";
 import DbContext from "../context/DbContext";
 import RouteUpdateNotice from "../components/route-eta/RouteUpdateNotice";
+import { localize, toSimplified } from "../i18n/zhHans";
 const RouteMap = React.lazy(
   () => import("../components/map/maplibre/RouteMap")
 );
@@ -172,15 +173,15 @@ const RouteEta = () => {
             .filter((v, idx, self) => self.indexOf(v) === idx)
             .map((v) => `$${v}`)
         : [];
-      if (language === "zh") {
-        return (
+      if (language !== "en") {
+        const zhDesc =
           `路線${route}` +
           `由${orig.zh}出發，以${dest.zh}為終點，` +
           (uniqueFares.length ? `分段車費為${uniqueFares.join("、")}，` : "") +
           `途經${stopIds
             .map((stopId) => stopList[stopId].name.zh)
-            .join("、")}。`
-        );
+            .join("、")}。`;
+        return language === "zh-hans" ? toSimplified(zhDesc) : zhDesc;
       } else {
         return (
           `Route ${route} ` +
@@ -202,7 +203,7 @@ const RouteEta = () => {
         " " +
         t("往") +
         " " +
-        toProperCase(dest[language]) +
+        toProperCase(localize(dest, language)) +
         " - " +
         t(AppTitle),
       description: pageDesc(),

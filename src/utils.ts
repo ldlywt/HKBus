@@ -11,6 +11,7 @@ import type { TransportType } from "./@types/types";
 import { isRouteAvaliable } from "./timetable";
 import { TFunction } from "i18next";
 import { ServiceIds } from "./components/route-eta/timetableDrawer/TimeTable";
+import { localize } from "./i18n/zhHans";
 
 export const getDistance = (a: GeoLocation, b: GeoLocation) => {
   const R = 6371e3; // metres
@@ -154,7 +155,10 @@ export const setSeoHeader = ({
   // language related meta tag
   document
     .querySelector("html")
-    ?.setAttribute("lang", lang === "zh" ? "zh-Hant" : lang);
+    ?.setAttribute(
+      "lang",
+      lang === "zh" ? "zh-Hant" : lang === "zh-hans" ? "zh-Hans" : lang
+    );
   document
     .querySelector('link[rel="alternate"][hreflang="en"]')
     ?.setAttribute(
@@ -174,6 +178,16 @@ export const setSeoHeader = ({
           .replace(/\(/g, "%28")
           .replace(/\)/g, "%29")
           .replace(`/${lang}`, "/zh")
+    );
+  document
+    .querySelector('link[rel="alternate"][hreflang="zh-Hans"]')
+    ?.setAttribute(
+      "href",
+      "https://hkbus.app" +
+        window.location.pathname
+          .replace(/\(/g, "%28")
+          .replace(/\)/g, "%29")
+          .replace(`/${lang}`, "/zh-hans")
     );
   document
     .querySelector('link[rel="alternate"][hreflang="x-default"]')
@@ -296,7 +310,7 @@ export const setSeoRouteFeature = ({
               Object.values(route.stops)[0]
                 .map(
                   (stopId) =>
-                    `<li>${stopList[stopId].name[lang as "zh" | "en"]}</li>`
+                    `<li>${localize(stopList[stopId].name, lang)}</li>`
                 )
                 .join("") +
               "</ol>",
@@ -340,7 +354,7 @@ export const setSeoRouteFeature = ({
       if (!stop) return undefined;
       return {
         "@type": "BusStop",
-        name: stop.name[lang as "zh" | "en"],
+        name: localize(stop.name, lang),
         geo: {
           "@type": "GeoCoordinates",
           latitude: stop.location.lat,

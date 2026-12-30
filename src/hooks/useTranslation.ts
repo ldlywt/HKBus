@@ -4,7 +4,7 @@ const useLanguage = () => {
   const {
     i18n: { language },
   } = useTranslation();
-  return language as "en" | "zh";
+  return language as "en" | "zh" | "zh-hans";
 };
 
 export default useLanguage;

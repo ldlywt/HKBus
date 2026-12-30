@@ -28,7 +28,8 @@ const Root = () => {
   // Keep the document language in sync with the UI language so screen
   // readers announce content with the correct voice / pronunciation.
   useEffect(() => {
-    document.documentElement.lang = language === "en" ? "en" : "zh-Hant";
+    document.documentElement.lang =
+      language === "en" ? "en" : language === "zh-hans" ? "zh-Hans" : "zh-Hant";
   }, [language]);
 
   return (

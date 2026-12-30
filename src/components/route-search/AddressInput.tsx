@@ -6,6 +6,7 @@ import { styled } from "@mui/material/styles";
 import proj4 from "proj4";
 import { Location, StopList } from "hk-bus-eta";
 import useLanguage from "../../hooks/useTranslation";
+import { localize, toSimplified } from "../../i18n/zhHans";
 
 export interface Address {
   label: string;
@@ -35,10 +36,11 @@ const AddressInput = ({
         .filter(
           (stop) =>
             stop.name.zh.includes(addr) ||
+            toSimplified(stop.name.zh).includes(addr) ||
             stop.name.en.toLowerCase().includes(addr.toLowerCase())
         )
         .map((stop) => ({
-          label: `${stop.name[language]} - ${t("車站")}`,
+          label: `${localize(stop.name, language)} - ${t("車站")}`,
           location: stop.location,
         }))
         .slice(0, 10);
@@ -50,7 +52,7 @@ const AddressInput = ({
         callback(
           stopAddresses.concat(
             suggestions.map(({ name, address, lat, lng }) => ({
-              label: [name[language], address[language]]
+              label: [localize(name, language), localize(address, language)]
                 .filter((e) => e)
                 .join(" - "),
               location: { lat, lng },
@@ -122,9 +124,7 @@ export default AddressInput;
 
 const AddressAsyncSelect = styled(AsyncSelect<Address>)(({ theme }) => ({
   ".react-select__control": {
-    background: `${
-      theme.palette.mode === "dark" ? theme.palette.background.default : "white"
-    } !important`,
+    background: `${theme.palette.background.default} !important`,
     border: "none !important",
     borderRadius: "unset !important",
     borderBottom: "1px hsl(0, 0%, 80%) solid !important",
@@ -154,14 +154,10 @@ const AddressAsyncSelect = styled(AsyncSelect<Address>)(({ theme }) => ({
     filter: "grayscale(1) !important",
   },
   ".react-select__option--is-focused": {
-    background: `${
-      theme.palette.mode === "dark" ? theme.palette.background.default : "white"
-    } !important`,
+    background: `${theme.palette.background.default} !important`,
   },
   ".react-select__option--is-selected": {
-    background: `${
-      theme.palette.mode === "dark" ? theme.palette.background.default : "white"
-    } !important`,
+    background: `${theme.palette.background.default} !important`,
     color: `${
       theme.palette.mode === "dark"
         ? theme.palette.primary.main
@@ -169,9 +165,7 @@ const AddressAsyncSelect = styled(AsyncSelect<Address>)(({ theme }) => ({
     } !important`,
   },
   ".react-select__menu": {
-    background: `${
-      theme.palette.mode === "dark" ? theme.palette.background.default : "white"
-    } !important`,
+    background: `${theme.palette.background.default} !important`,
     color: `${
       theme.palette.mode === "dark"
         ? theme.palette.primary.main
@@ -179,9 +173,7 @@ const AddressAsyncSelect = styled(AsyncSelect<Address>)(({ theme }) => ({
     } !important`,
   },
   ".react-select__meauList": {
-    background: `${
-      theme.palette.mode === "dark" ? theme.palette.background.default : "white"
-    } !important`,
+    background: `${theme.palette.background.default} !important`,
     color: `${
       theme.palette.mode === "dark"
         ? theme.palette.primary.main

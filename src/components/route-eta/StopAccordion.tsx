@@ -28,6 +28,7 @@ import DbContext from "../../context/DbContext";
 import CollectionContext from "../../CollectionContext";
 import PinnedEtasContext from "../../context/PinnedEtasContext";
 import { useParams } from "react-router-dom";
+import { localize } from "../../i18n/zhHans";
 
 interface StopAccordionProps {
   routeId: string;
@@ -64,7 +65,7 @@ const StopAccordion = React.forwardRef<HTMLDivElement, StopAccordionProps>(
     const language = useLanguage();
     const { route, co, fares, faresHoliday, dest } = routeList[routeId];
     const stop = stopList[stopId];
-    const stopName = toProperCase(stop.name[language]);
+    const stopName = toProperCase(localize(stop.name, language));
     const targetRouteId = `${routeId.toUpperCase()}/${idx}`;
     const isStarred = useMemo<boolean>(
       () =>
@@ -83,9 +84,9 @@ const StopAccordion = React.forwardRef<HTMLDivElement, StopAccordionProps>(
     const handleShareClick = useCallback(() => {
       triggerShare(
         `https://${window.location.hostname}/${language}/route/${routeUri}/${stopId}%2C${idx}`,
-        `${idx + 1}. ${toProperCase(stop.name[language])} - ${route} ${t(
+        `${idx + 1}. ${toProperCase(localize(stop.name, language))} - ${route} ${t(
           "往"
-        )} ${toProperCase(dest[language])} - ${t(AppTitle)}`
+        )} ${toProperCase(localize(dest, language))} - ${t(AppTitle)}`
       ).then(() => {
         if (navigator.clipboard) {
           onShareClick();
@@ -122,7 +123,7 @@ const StopAccordion = React.forwardRef<HTMLDivElement, StopAccordionProps>(
       >
         <AccordionSummary sx={accordionSummarySx}>
           <Typography component="h3" variant="body1" sx={{ fontWeight: 700 }}>
-            {idx + 1}. {toProperCase(stop.name[language])}
+            {idx + 1}. {toProperCase(localize(stop.name, language))}
           </Typography>
           <Typography variant="body2">
             {fares && fares[idx] ? t("車費") + ": $" + fares[idx] : ""}
@@ -209,26 +210,27 @@ const StopAccordion = React.forwardRef<HTMLDivElement, StopAccordionProps>(
 export default StopAccordion;
 
 const accordionSx: SxProps<Theme> = {
-  border: "1px solid rgba(0, 0, 0, .125)",
-  boxShadow: "none",
-  "&:not(:last-child)": {
-    borderBottom: 0,
-  },
+  border: "none",
+  borderRadius: "16px",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
+  margin: "0 16px 8px",
   "&:before": {
     display: "none",
   },
   "&.Mui-expanded": {
-    margin: "auto",
+    margin: "0 16px 8px",
   },
 };
 
 const accordionSummarySx: SxProps<Theme> = {
-  backgroundColor: (theme) =>
-    theme.palette.mode === "dark"
-      ? theme.palette.background.default
-      : "rgba(0, 0, 0, .03)",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "16px",
   "&.Mui-expanded": {
-    borderBottom: "1px solid rgba(0, 0, 0, .125)",
+    borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
     minHeight: 44,
   },
   minHeight: 44,
@@ -255,6 +257,5 @@ const accordionTimeReportSx: SxProps<Theme> = {
 };
 
 const starSx: SxProps<Theme> = {
-  color: (t) =>
-    t.palette.mode === "dark" ? t.palette.primary.main : "inherit",
+  color: (t) => t.palette.primary.main,
 };

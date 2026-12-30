@@ -27,49 +27,49 @@ const RouteOffiicalUrlBtn = ({ routeId }: RouteOffiicalUrlBtnProps) => {
             return [
               c,
               `https://mobile.citybus.com.hk/nwp3/?f=1&ds=${route}&dsmode=1&l=${
-                language === "zh" ? 0 : 1
+                language !== "en" ? 0 : 1
               }`,
             ];
           case "kmb":
             return [
               c,
               `https://search.kmb.hk/KMBWebSite/?action=routesearch&route=${route}&lang=${
-                language === "zh" ? "zh-hk" : "en"
+                language !== "en" ? "zh-hk" : "en"
               }`,
             ];
           case "gmb":
             return [
               c,
               `https://h2-app-rr.hkemobility.gov.hk/ris_page/get_gmb_detail.php?lang=${
-                language === "zh" ? "TC" : "EN"
+                language !== "en" ? "TC" : "EN"
               }&route_id=${gtfsId}`,
             ];
           case "nlb":
             return [
               c,
               `https://www.nlb.com.hk/${
-                language === "zh" ? "tc" : "en"
+                language !== "en" ? "tc" : "en"
               }/route?q=${route}`,
             ];
           case "lrtfeeder":
             return [
               c,
               `https://www.mtr.com.hk/${
-                language === "zh" ? "ch" : "en"
+                language !== "en" ? "ch" : "en"
               }/customer/services/searchBusRouteDetails.php?routeID=${route}`,
             ];
           case "lightRail":
             return [
               c,
               `https://www.mtr.com.hk/${
-                language === "zh" ? "ch" : "en"
+                language !== "en" ? "ch" : "en"
               }/customer/services/schedule_index.html`,
             ];
           case "mtr":
             return [
               c,
               `https://www.mtr.com.hk/${
-                language === "zh" ? "ch" : "en"
+                language !== "en" ? "ch" : "en"
               }/customer/services/train_service_index.html`,
             ];
           default:

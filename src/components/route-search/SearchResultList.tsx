@@ -14,6 +14,7 @@ import TimeReport from "../route-eta/TimeReport";
 import useLanguage from "../../hooks/useTranslation";
 import { SearchRoute } from "../../pages/RouteSearchPage";
 import DbContext from "../../context/DbContext";
+import { localize } from "../../i18n/zhHans";
 
 interface SearchResultListProps {
   routes: SearchRoute[];
@@ -43,18 +44,24 @@ const SearchResultList = ({
         const { routeId, on } = selectedRoute;
         const { fares, stops } = routeList[routeId];
         ret.push(
-          stopList[
-            Object.values(stops).sort((a, b) => b.length - a.length)[0][on]
-          ].name[language] + (fares ? ` ($${fares[on]})` : "")
+          localize(
+            stopList[
+              Object.values(stops).sort((a, b) => b.length - a.length)[0][on]
+            ].name,
+            language
+          ) + (fares ? ` ($${fares[on]})` : "")
         );
       });
       const { routeId, off } = routes[routes.length - 1];
       const { stops } = routeList[routeId];
       return ret
         .concat(
-          stopList[
-            Object.values(stops).sort((a, b) => b.length - a.length)[0][off]
-          ].name[language]
+          localize(
+            stopList[
+              Object.values(stops).sort((a, b) => b.length - a.length)[0][off]
+            ].name,
+            language
+          )
         )
         .join(" → ");
     },
@@ -105,25 +112,25 @@ const SearchResultList = ({
 export default SearchResultList;
 
 const rootSx: SxProps<Theme> = {
-  border: "1px solid rgba(0, 0, 0, .125)",
-  boxShadow: "none",
-  "&:not(:last-child)": {
-    borderBottom: 0,
-  },
+  border: "none",
+  borderRadius: "18px",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
+  margin: "0 16px 10px",
   "&:before": {
     display: "none",
   },
   "&.Mui-expanded": {
-    margin: "auto",
+    margin: "0 16px 10px",
   },
 };
 
 const summaryRootSx: SxProps<Theme> = {
-  backgroundColor: (theme) =>
-    theme.palette.mode === "dark"
-      ? theme.palette.background.default
-      : "rgba(0, 0, 0, .03)",
-  borderBottom: "1px solid rgba(0, 0, 0, .125)",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderBottom: (theme) => `1px solid ${theme.palette.divider}`,
   marginBottom: -1,
   minHeight: 44,
   "&.Mui-expanded": {

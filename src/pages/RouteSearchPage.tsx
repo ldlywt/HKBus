@@ -85,7 +85,7 @@ const RouteSearch = () => {
                 ...routeList[routeId],
                 seq: parseInt(seq, 10),
                 co: Object.keys(routeList[routeId].stops) as Company[],
-                language: language as "en" | "zh",
+                language: language === "en" ? "en" : "zh",
                 stopList,
                 serviceDayMap,
                 holidays,
@@ -395,8 +395,7 @@ const DEFAULT_STATE: RouteSearchState = {
 };
 
 const rootSx: SxProps<Theme> = {
-  background: (theme) =>
-    theme.palette.mode === "dark" ? theme.palette.background.default : "white",
+  background: (theme) => theme.palette.background.default,
   overflowY: "hidden",
   textAlign: "left",
   width: "100%",
@@ -405,18 +404,32 @@ const rootSx: SxProps<Theme> = {
 const inputContainerSx: SxProps<Theme> = {
   display: "flex",
   flexDirection: "row",
-  marginTop: "2%",
-  padding: "0% 2%",
+  alignItems: "center",
+  gap: 1,
+  margin: "12px 16px",
+  padding: "12px 16px",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "20px",
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
 };
 
 const inputBoxSx: SxProps<Theme> = {
   display: "flex",
   flexDirection: "column",
+  gap: 1,
   width: "100%",
 };
 
 const reverseIconSx: SxProps<Theme> = {
-  "min-width": "24px",
+  minWidth: "40px",
+  width: 40,
+  height: 40,
+  borderRadius: "12px",
+  backgroundColor: (theme) => theme.palette.background.contrast,
+  color: (theme) => theme.palette.primary.main,
 };
 
 const resultListSx: SxProps<Theme> = {
@@ -431,6 +444,12 @@ const resultListEnergySx: SxProps<Theme> = {
 
 const descriptionSx: SxProps<Theme> = {
   textAlign: "left",
-  marginTop: "5%",
-  padding: "5%",
+  margin: "0 16px",
+  padding: "16px",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "18px",
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
 };

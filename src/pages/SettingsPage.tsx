@@ -2,6 +2,7 @@ import { useContext, useEffect, useState, useMemo, useCallback } from "react";
 import AppContext from "../context/AppContext";
 import {
   Avatar,
+  Box,
   Divider,
   List,
   ListItem,
@@ -38,6 +39,10 @@ import {
   SecurityUpdate as SecurityUpdateIcon,
   Watch as WatchIcon,
   Map as MapIcon,
+  Newspaper as NewspaperIcon,
+  Favorite as FavoriteIcon,
+  Language as LanguageIcon,
+  Palette as PaletteIcon,
 } from "@mui/icons-material";
 import { visuallyHidden } from "@mui/utils";
 import { useTranslation } from "react-i18next";
@@ -55,6 +60,9 @@ import { useNavigate } from "react-router-dom";
 import ReactNativeContext from "../context/ReactNativeContext";
 import useLanguage from "../hooks/useTranslation";
 import DbContext from "../context/DbContext";
+import { THEME_COLORS } from "../constants";
+import type { Language } from "../data";
+import { localize } from "../i18n/zhHans";
 
 const Settings = () => {
   const {
@@ -71,6 +79,9 @@ const Settings = () => {
     toggleAnalytics,
     analytics,
     openUrl,
+    themeColor,
+    setThemeColor,
+    changeLanguage,
   } = useContext(AppContext);
   const { debug, toggleDebug } = useContext(ReactNativeContext);
   const { os } = useContext(ReactNativeContext);
@@ -133,6 +144,117 @@ const Settings = () => {
         AppTitle
       )}`}</Typography>
       <List sx={{ py: 0 }}>
+        <ListItem>
+          <ListItemAvatar>
+            <Avatar>
+              <LanguageIcon />
+            </Avatar>
+          </ListItemAvatar>
+          <ListItemText
+            primary={t("語言")}
+            secondary={
+              <Box component="span" sx={segmentedSx}>
+                {(
+                  [
+                    ["zh-hans", t("簡體中文")],
+                    ["zh", t("繁體中文")],
+                    ["en", "English"],
+                  ] as [Language, string][]
+                ).map(([lang, label]) => (
+                  <Box
+                    component="button"
+                    key={lang}
+                    onClick={() => {
+                      vibrate(vibrateDuration);
+                      changeLanguage(lang);
+                      navigate(
+                        window.location.pathname.replace(
+                          `/${language}`,
+                          `/${lang}`
+                        ),
+                        { replace: true }
+                      );
+                    }}
+                    sx={[
+                      segmentButtonSx,
+                      ...(language === lang ? [segmentButtonActiveSx] : []),
+                    ]}
+                  >
+                    {label}
+                  </Box>
+                ))}
+              </Box>
+            }
+            secondaryTypographyProps={{ component: "span" }}
+          />
+        </ListItem>
+        <ListItem>
+          <ListItemAvatar>
+            <Avatar>
+              <PaletteIcon />
+            </Avatar>
+          </ListItemAvatar>
+          <ListItemText
+            primary={t("主題色")}
+            secondary={
+              <Box
+                component="span"
+                sx={{ display: "flex", gap: 1.25, pt: 0.5 }}
+              >
+                {THEME_COLORS.map((color) => (
+                  <Box
+                    component="button"
+                    key={color}
+                    aria-label={color}
+                    onClick={() => {
+                      vibrate(vibrateDuration);
+                      setThemeColor(color);
+                    }}
+                    sx={{
+                      width: 26,
+                      height: 26,
+                      borderRadius: "50%",
+                      backgroundColor: color,
+                      border:
+                        themeColor === color
+                          ? "2px solid currentColor"
+                          : "2px solid transparent",
+                      cursor: "pointer",
+                      padding: 0,
+                    }}
+                  />
+                ))}
+              </Box>
+            }
+            secondaryTypographyProps={{ component: "span" }}
+          />
+        </ListItem>
+        <ListItemButton
+          onClick={() => {
+            vibrate(vibrateDuration);
+            navigate(`/${language}/notice`);
+          }}
+        >
+          <ListItemAvatar>
+            <Avatar>
+              <NewspaperIcon />
+            </Avatar>
+          </ListItemAvatar>
+          <ListItemText primary={t("通告")} />
+        </ListItemButton>
+        <ListItemButton
+          onClick={() => {
+            vibrate(vibrateDuration);
+            navigate(`/${language}/emotion`);
+          }}
+        >
+          <ListItemAvatar>
+            <Avatar>
+              <FavoriteIcon />
+            </Avatar>
+          </ListItemAvatar>
+          <ListItemText primary={t("Heart")} />
+        </ListItemButton>
         {!checkAppInstalled() && !iOSRNWebView() && (
           <ListItemButton
             onClick={() => {
@@ -410,7 +532,7 @@ const Settings = () => {
             <ListItemButton
               onClick={() => {
                 vibrate(vibrateDuration);
-                openUrl(Donations[donationId].url[language]);
+                openUrl(localize(Donations[donationId].url, language));
               }}
             >
               <ListItemAvatar>
@@ -420,7 +542,10 @@ const Settings = () => {
               </ListItemAvatar>
               <ListItemText
                 primary={t("捐款支持")}
-                secondary={Donations[donationId].description[language]}
+                secondary={localize(
+                  Donations[donationId].description,
+                  language
+                )}
               />
             </ListItemButton>
           )
@@ -566,16 +691,50 @@ const Settings = () => {
 export default Settings;
 
 const rootSx: SxProps<Theme> = {
-  background: (theme) =>
-    theme.palette.mode === "dark" ? theme.palette.background.default : "white",
+  background: (theme) => theme.palette.background.default,
   height: "calc(100vh - 120px)",
   overflowY: "scroll",
-  "& .MuiAvatar-colorDefault": {
-    color: (theme) =>
+  px: 2,
+  py: 1.5,
+  "& .MuiListItemButton-root, & .MuiListItem-root": {
+    backgroundColor: (theme) => theme.palette.background.paper,
+    borderRadius: "18px",
+    marginBottom: "10px",
+    paddingTop: "10px",
+    paddingBottom: "10px",
+    boxShadow: (theme) =>
       theme.palette.mode === "dark"
-        ? theme.palette.background.default
-        : "white",
+        ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+        : "0 1px 4px rgba(28, 30, 33, 0.06)",
   },
+  "& .MuiDivider-root": {
+    display: "none",
+  },
+};
+
+const segmentedSx = {
+  display: "inline-flex",
+  backgroundColor: (theme: Theme) => theme.palette.background.default,
+  borderRadius: "10px",
+  padding: "3px",
+  marginTop: "6px",
+};
+
+const segmentButtonSx = {
+  border: "none",
+  background: "none",
+  color: (theme: Theme) => theme.palette.text.secondary,
+  fontSize: "0.8125rem",
+  padding: "6px 12px",
+  borderRadius: "8px",
+  cursor: "pointer",
+};
+
+const segmentButtonActiveSx = {
+  backgroundColor: (theme: Theme) => theme.palette.background.paper,
+  color: (theme: Theme) => theme.palette.text.primary,
+  fontWeight: 700,
+  boxShadow: "0 1px 4px rgba(28, 30, 33, 0.12)",
 };
 
 const iconSx: SxProps<Theme> = {

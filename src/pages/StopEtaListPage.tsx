@@ -5,6 +5,7 @@ import DbContext from "../context/DbContext";
 import { Box, Divider, Typography } from "@mui/material";
 import { StopTuple } from "hk-bus-eta";
 import useLanguage from "../hooks/useTranslation";
+import { localize } from "../i18n/zhHans";
 
 const StopEtaListPage = () => {
   const { stopId } = useParams();
@@ -34,7 +35,9 @@ const StopEtaListPage = () => {
   return (
     <Box height="100%" display="flex" flexDirection="column">
       <Box display="flex" alignItems="center" justifyContent="center">
-        <Typography variant="h6">{stopList[stopId!].name[language]}</Typography>
+        <Typography variant="h6">
+          {localize(stopList[stopId!].name, language)}
+        </Typography>
       </Box>
       <Divider sx={{ my: 1 }} />
       <Box overflow="scroll">

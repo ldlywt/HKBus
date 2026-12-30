@@ -5,7 +5,6 @@ import {
 } from "@mui/icons-material";
 import {
   Box,
-  Divider,
   IconButton,
   ListItem,
   ListItemText,
@@ -30,6 +29,7 @@ import RouteNo from "../route-board/RouteNo";
 import SuccinctEtas from "./SuccinctEtas";
 import useLanguage from "../../hooks/useTranslation";
 import DbContext from "../../context/DbContext";
+import { localize } from "../../i18n/zhHans";
 
 interface DistAndFareProps {
   name: string;
@@ -152,7 +152,7 @@ const SuccinctTimeReport = ({
           primary={
             <Box overflow="hidden">
               <RouteNo
-                routeNo={language === "zh" ? t(routeNo) : routeNo}
+                routeNo={language !== "en" ? t(routeNo) : routeNo}
                 fontSize={co[0] === "mtr" ? "1.4667em" : undefined}
               />
               {parseInt(serviceType, 10) >= 2 && (
@@ -177,12 +177,12 @@ const SuccinctTimeReport = ({
               sx={fromToWrapperSx}
             >
               <span>{t("往")}</span>
-              <b>{toProperCase(dest[language])}</b>
+              <b>{toProperCase(localize(dest, language))}</b>
             </Typography>
           }
           secondary={
             <DistAndFare
-              name={toProperCase(stop.name[language])}
+              name={toProperCase(localize(stop.name, language))}
               location={stop.location}
               fares={fares}
               faresHoliday={faresHoliday}
@@ -220,7 +220,6 @@ const SuccinctTimeReport = ({
           </Box>
         )}
       </ListItem>
-      <Divider />
     </>
   );
 };
@@ -254,20 +253,29 @@ const getStops = (co: Company[], stops: RouteListEntry["stops"]): string[] => {
 
 const rootSx: SxProps<Theme> = {
   display: "grid",
-  gap: (theme) => theme.spacing(1),
-  gridTemplateColumns: "15% 1fr minmax(18%, max-content)",
-  padding: (theme) => `${theme.spacing(0.5)} ${theme.spacing(1)}`,
-  color: "rgba(0,0,0,0.87)",
+  gap: (theme) => theme.spacing(1.5),
+  gridTemplateColumns: "minmax(64px, auto) 1fr minmax(18%, max-content)",
+  alignItems: "center",
+  padding: (theme) => `${theme.spacing(1.75)} ${theme.spacing(2)}`,
+  margin: (theme) => `0 ${theme.spacing(2)} ${theme.spacing(1.25)}`,
+  width: "auto",
+  backgroundColor: (theme) => theme.palette.background.paper,
+  borderRadius: "18px",
+  boxShadow: (theme) =>
+    theme.palette.mode === "dark"
+      ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+      : "0 1px 4px rgba(28, 30, 33, 0.06)",
+  color: (theme) => theme.palette.text.primary,
   cursor: "pointer",
   WebkitTapHighlightColor: "transparent",
   transition: "background-color 0.12s ease-out",
   "@media (hover: hover)": {
     "&:hover": {
-      backgroundColor: "rgba(254, 219, 0, 0.06)",
+      backgroundColor: (theme) => theme.palette.action.hover,
     },
   },
   "&:active": {
-    backgroundColor: "rgba(254, 219, 0, 0.1)",
+    backgroundColor: (theme) => theme.palette.action.selected,
   },
   "@media (prefers-reduced-motion: reduce)": {
     transition: "none",

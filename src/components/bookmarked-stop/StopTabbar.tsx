@@ -5,6 +5,7 @@ import useLanguage from "../../hooks/useTranslation";
 import CollectionContext from "../../CollectionContext";
 import DbContext from "../../context/DbContext";
 import { useHorizontalWheelScroll } from "../../hooks/useHorizontalWheelScroll";
+import { localize } from "../../i18n/zhHans";
 
 interface HomeTabbarProps {
   stopTab: string | null;
@@ -45,7 +46,7 @@ const StopTabbar = ({ stopTab, onChangeTab }: HomeTabbarProps) => {
         .map(([co, stopId]) => (
           <Tab
             key={`stops-${stopId}`}
-            label={stopList[stopId].name[language]}
+            label={localize(stopList[stopId].name, language)}
             value={`${co}|${stopId}`}
             disableRipple
           />

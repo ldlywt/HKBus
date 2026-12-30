@@ -1,6 +1,15 @@
 import { Company } from "hk-bus-eta";
 import { BoardTabType, DaySchedule, RouteCollection } from "./@types/types";
 
+// IdeaMemo-style accent colours; first entry is the default (warm orange).
+export const THEME_COLORS = [
+  "#F2762E",
+  "#3B82F6",
+  "#22A06B",
+  "#E5484D",
+  "#8B5CF6",
+] as const;
+
 export const ETA_FORMAT_NEXT_TYPES: {
   [format: string]: "diff" | "exact" | "mixed";
 } = {

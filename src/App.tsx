@@ -44,12 +44,14 @@ const DataImportPage = React.lazy(() => import("./pages/DataImportPage"));
 const DataExportPage = React.lazy(() => import("./pages/DataExportPage"));
 
 const App = () => {
-  const { analytics, colorMode, fontSize } = useContext(AppContext);
+  const { analytics, colorMode, fontSize, themeColor } = useContext(AppContext);
   const language = useLanguage();
 
   const theme = useMemo(() => {
-    return createTheme(getThemeTokens(colorMode, fontSize), [colorMode]);
-  }, [colorMode, fontSize]);
+    return createTheme(
+      getThemeTokens(colorMode, fontSize, themeColor ?? "#F2762E")
+    );
+  }, [colorMode, fontSize, themeColor]);
 
   useEffect(() => {
     // If you want to start measuring performance in your app, pass a function
@@ -170,90 +172,216 @@ declare module "@mui/material/styles" {
 const SAFE_AREA_INSET_BOTTOM =
   "var(--rn-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))";
 
-const getThemeTokens = (mode: PaletteMode, fontSize: number) => ({
-  typography: {
-    fontFamily: "'Chiron Hei HK WS'",
-    h6: {
-      fontWeight: 700,
+// IdeaMemo-style design tokens: light grey background, white cards,
+// warm-orange accent by default, soft shadows, system default font.
+const getThemeTokens = (
+  mode: PaletteMode,
+  fontSize: number,
+  accent: string
+) => {
+  const dark = mode === "dark";
+  const soft = dark ? "rgba(255, 255, 255, 0.08)" : `${accent}1A`;
+  return {
+    typography: {
+      // No custom fontFamily: inherit the system default font.
+      h6: {
+        fontWeight: 700,
+      },
+      fontSize,
     },
-    fontSize,
-  },
-  avatar: {
-    default: {
-      color: mode === "light" ? "#000" : "white",
+    shape: {
+      borderRadius: 14,
     },
-  },
-  palette: {
-    mode,
-    ...(mode === "light"
-      ? {
-          // light mode
-          background: {
-            default: "#fedb00", // yellow
-            contrast: "rgba(255, 255, 255, 0.12)",
-          },
-          primary: {
-            main: "#444",
-            contrastText: "rgba(0, 0, 0, 0.12)",
-          },
-          warning: {
-            // shared accent; deepened from #3285e3 so the highlighted ETA text
-            // (home + route-eta) meets WCAG AA (4.5:1) on white — ~5.3:1
-            main: "#1b6bc5",
-          },
-          secondary: {
-            main: "#000",
-          },
-        }
-      : {
-          //dark mode
-          background: {
-            default: "#000",
-            contrast: "rgba(255, 255, 255, 0.12)",
-          },
-          primary: {
-            main: "#fedb00", // yellow
-            contrastText: "#000",
-          },
-          warning: {
-            main: "#fedb00",
-          },
-          secondary: {
-            main: "#fedb00",
-          },
-        }),
-  },
-  components: {
-    MuiSnackbar: {
-      styleOverrides: {
-        root: ({
-          ownerState,
-          theme,
-        }: {
-          ownerState: SnackbarProps;
-          theme: Theme;
-        }) =>
-          ownerState.anchorOrigin?.vertical === "bottom"
-            ? {
-                bottom: `calc(8px + ${SAFE_AREA_INSET_BOTTOM})`,
-                [theme.breakpoints.up("sm")]: {
-                  bottom: `calc(24px + ${SAFE_AREA_INSET_BOTTOM})`,
-                },
-              }
-            : {},
+    avatar: {
+      default: {
+        color: accent,
       },
     },
-  },
-  elements: {
-    MuiCssBaseline: {
-      styleOverrides: {
-        body: {
-          fontSize: "0.875rem",
-          lineHeight: 1.43,
-          scrollbarColor: "#3f3f3f",
-          scrollbarWidth: "thin",
+    palette: {
+      mode,
+      primary: {
+        main: accent,
+        contrastText: "#FFFFFF",
+      },
+      secondary: {
+        main: dark ? "#F2F3F5" : "#1C1E21",
+      },
+      warning: {
+        // highlighted ETA text follows the accent colour
+        main: accent,
+      },
+      background: {
+        default: dark ? "#17181A" : "#F2F3F5",
+        paper: dark ? "#232527" : "#FFFFFF",
+        contrast: soft,
+      },
+      text: {
+        primary: dark ? "#F2F3F5" : "#1C1E21",
+        secondary: dark ? "#9AA0A8" : "#8A8F98",
+      },
+      divider: dark ? "#303336" : "#ECEEF0",
+      action: {
+        selected: soft,
+        hover: dark ? "rgba(255, 255, 255, 0.05)" : "rgba(0, 0, 0, 0.03)",
+      },
+    },
+    components: {
+      MuiCssBaseline: {
+        styleOverrides: {
+          body: {
+            backgroundColor: dark ? "#17181A" : "#F2F3F5",
+            scrollbarColor: dark ? "#3f3f3f" : "#c9ccd1",
+            scrollbarWidth: "thin",
+          },
+        },
+      },
+      MuiPaper: {
+        styleOverrides: {
+          root: {
+            backgroundImage: "none",
+          },
+          rounded: {
+            borderRadius: 18,
+          },
+          elevation1: {
+            boxShadow: dark
+              ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+              : "0 1px 4px rgba(28, 30, 33, 0.06)",
+          },
+        },
+      },
+      MuiCard: {
+        styleOverrides: {
+          root: {
+            borderRadius: 18,
+            boxShadow: dark
+              ? "0 1px 4px rgba(0, 0, 0, 0.4)"
+              : "0 1px 4px rgba(28, 30, 33, 0.06)",
+          },
+        },
+      },
+      MuiButton: {
+        styleOverrides: {
+          root: {
+            borderRadius: 12,
+            textTransform: "none" as const,
+            boxShadow: "none",
+          },
+        },
+      },
+      MuiChip: {
+        styleOverrides: {
+          root: {
+            borderRadius: 999,
+          },
+        },
+      },
+      MuiAvatar: {
+        styleOverrides: {
+          root: {
+            backgroundColor: soft,
+            color: accent,
+          },
+        },
+      },
+      MuiDialog: {
+        styleOverrides: {
+          paper: {
+            borderRadius: 20,
+          },
+        },
+      },
+      MuiOutlinedInput: {
+        styleOverrides: {
+          root: {
+            borderRadius: 14,
+            backgroundColor: dark ? "#232527" : "#FFFFFF",
+          },
+        },
+      },
+      MuiBottomNavigation: {
+        styleOverrides: {
+          root: {
+            backgroundColor: dark ? "#232527" : "#FFFFFF",
+            borderTop: `1px solid ${dark ? "#303336" : "#ECEEF0"}`,
+          },
+        },
+      },
+      MuiBottomNavigationAction: {
+        styleOverrides: {
+          root: {
+            color: dark ? "#9AA0A8" : "#8A8F98",
+            minWidth: 0,
+            "&.Mui-selected": {
+              color: accent,
+            },
+          },
+          label: {
+            fontSize: "0.6875rem",
+            "&.Mui-selected": {
+              fontSize: "0.6875rem",
+              fontWeight: 700,
+            },
+          },
+        },
+      },
+      MuiTab: {
+        styleOverrides: {
+          root: {
+            textTransform: "none" as const,
+            "&.Mui-selected": {
+              color: accent,
+              fontWeight: 700,
+            },
+          },
+        },
+      },
+      MuiTabs: {
+        styleOverrides: {
+          indicator: {
+            backgroundColor: accent,
+            height: 3,
+            borderRadius: 999,
+          },
+        },
+      },
+      MuiAccordion: {
+        styleOverrides: {
+          root: {
+            borderRadius: 16,
+            boxShadow: "none",
+            "&:before": {
+              display: "none",
+            },
+          },
+        },
+      },
+      MuiListItemButton: {
+        styleOverrides: {
+          root: {
+            borderRadius: 14,
+          },
+        },
+      },
+      MuiSnackbar: {
+        styleOverrides: {
+          root: ({
+            ownerState,
+            theme,
+          }: {
+            ownerState: SnackbarProps;
+            theme: Theme;
+          }) =>
+            ownerState.anchorOrigin?.vertical === "bottom"
+              ? {
+                  bottom: `calc(8px + ${SAFE_AREA_INSET_BOTTOM})`,
+                  [theme.breakpoints.up("sm")]: {
+                    bottom: `calc(24px + ${SAFE_AREA_INSET_BOTTOM})`,
+                  },
+                }
+              : {},
         },
       },
     },
-  },
-});
+  };
+};

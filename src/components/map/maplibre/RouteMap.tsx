@@ -23,6 +23,7 @@ import CompassControl from "./CompassControl";
 import CenterControl from "./CenterControl";
 import { useImperativeMap } from "./useImperativeMap";
 import SunStrip from "./SunStrip";
+import { localize } from "../../../i18n/zhHans";
 
 interface RouteMapProps {
   routeId: string;
@@ -278,7 +279,7 @@ const RouteMap = ({
                   backgroundRepeat: "no-repeat",
                   backgroundPosition: "center",
                 }}
-                aria-label={`${idx}. ${stop.name[language]}`}
+                aria-label={`${idx}. ${localize(stop.name, language)}`}
                 onClick={() => onMarkerClick(idx)}
               />
             </Marker>
@@ -462,6 +463,9 @@ const classes = {
 const rootSx: SxProps<Theme> = {
   display: "flex",
   height: "35vh",
+  margin: "12px 16px 0",
+  borderRadius: "18px",
+  overflow: "hidden",
   // Two layers of explicit 35vh (on the Box and on the inner map
   // container) keeps the map sized correctly even under flex parents.
   "& .maplibregl-map": {
