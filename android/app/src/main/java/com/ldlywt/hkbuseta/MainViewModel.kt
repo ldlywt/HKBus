@@ -17,7 +17,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -47,10 +50,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _favorites = MutableStateFlow(prefs.favorites)
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
 
-    /** ETA cache keyed by "routeKey|co|seq". */
+    /** ETA cache keyed by "routeKey|co|seq", entries expire after 60s. */
     private val _etaCache = MutableStateFlow<Map<String, EtaState>>(emptyMap())
     val etaCache: StateFlow<Map<String, EtaState>> = _etaCache.asStateFlow()
     private val etaInFlight = HashSet<String>()
+    private val etaPendingRefresh = HashSet<String>()
+    private val etaFetchedAt = HashMap<String, Long>()
+    // Route detail requests ETA per visible stop; cap concurrency so
+    // scrolling a long route does not flood the operators.
+    private val etaSemaphore = Semaphore(8)
+    private var loadJob: Job? = null
 
     private val _location = MutableStateFlow<Location?>(null)
     val location: StateFlow<Location?> = _location.asStateFlow()
@@ -65,7 +74,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AppLanguage.TRADITIONAL -> DataLanguage.TRADITIONAL
         AppLanguage.ENGLISH -> DataLanguage.ENGLISH
         AppLanguage.SYSTEM -> {
-            val locale = Locale.getDefault()
+            // Locale.getDefault() may hold a previous in-app override;
+            // MainActivity captured the real system locale at startup.
+            val locale = MainActivity.systemLocale
             when {
                 locale.language != "zh" -> DataLanguage.ENGLISH
                 locale.script == "Hans" || locale.country in setOf("CN", "SG", "MY") ->
@@ -76,15 +87,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadDatabase(forceRefresh: Boolean = false) {
-        _dbState.value = DbState.Loading
-        viewModelScope.launch {
+        // Keep showing current data while refreshing; only the first load
+        // (or a retry after failure) shows the loading screen.
+        if (_dbState.value !is DbState.Ready) _dbState.value = DbState.Loading
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             try {
                 val db = withContext(Dispatchers.IO) {
                     repository.loadDatabase(forceRefresh)
                 }
                 _dbState.value = DbState.Ready(db)
+                _etaCache.value = emptyMap()
+                synchronized(etaFetchedAt) { etaFetchedAt.clear() }
             } catch (e: Exception) {
-                _dbState.value = DbState.Failed(e.message ?: "load failed")
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                // A failed refresh keeps the previously loaded data.
+                if (_dbState.value !is DbState.Ready) {
+                    _dbState.value = DbState.Failed(e.message ?: "load failed")
+                }
             }
         }
     }
@@ -92,6 +112,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setLanguage(language: AppLanguage) {
         prefs.language = language
         _language.value = language
+        // Some operators return remarks in the requested language; cached
+        // ETAs would keep showing the previous language after recreate().
+        _etaCache.value = emptyMap()
+        synchronized(etaFetchedAt) { etaFetchedAt.clear() }
     }
 
     fun setAccent(index: Int) {
@@ -117,22 +141,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun etaKey(route: RouteEntry, co: String, seq: Int): String = "${route.key}|$co|$seq"
 
-    /** Fetch ETA if not cached (or [force] to refresh). */
+    /**
+     * Fetch ETA if not cached or cached more than 60s ago (or [force]).
+     * Without expiry, revisiting a screen would show minutes-old ETAs
+     * ticking down past zero forever.
+     */
     fun requestEta(route: RouteEntry, co: String, seq: Int, force: Boolean = false) {
         val db = (_dbState.value as? DbState.Ready)?.db ?: return
         val key = etaKey(route, co, seq)
-        if (!force && _etaCache.value.containsKey(key)) return
-        synchronized(etaInFlight) {
-            if (!etaInFlight.add(key)) return
+        if (!force) {
+            val fetchedAt = synchronized(etaFetchedAt) { etaFetchedAt[key] }
+            if (fetchedAt != null &&
+                System.currentTimeMillis() - fetchedAt < ETA_TTL_MS &&
+                _etaCache.value[key] is EtaState.Loaded
+            ) {
+                return
+            }
         }
-        _etaCache.update { it + (key to EtaState.Loading) }
+        synchronized(etaInFlight) {
+            if (!etaInFlight.add(key)) {
+                // A refresh tapped while a fetch is running is queued
+                // instead of silently dropped.
+                if (force) etaPendingRefresh.add(key)
+                return
+            }
+        }
+        if (_etaCache.value[key] !is EtaState.Loaded) {
+            _etaCache.update { it + (key to EtaState.Loading) }
+        }
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) {
-                repository.fetchEtas(db, route, seq, co, dataLanguage())
+            val result = etaSemaphore.withPermit {
+                withContext(Dispatchers.IO) {
+                    repository.fetchEtas(db, route, seq, co, dataLanguage())
+                }
             }
             _etaCache.update { it + (key to result) }
-            synchronized(etaInFlight) { etaInFlight.remove(key) }
+            synchronized(etaFetchedAt) { etaFetchedAt[key] = System.currentTimeMillis() }
+            val rerun = synchronized(etaInFlight) {
+                etaInFlight.remove(key)
+                etaPendingRefresh.remove(key)
+            }
+            if (rerun) requestEta(route, co, seq, force = true)
         }
+    }
+
+    private companion object {
+        const val ETA_TTL_MS = 60_000L
     }
 
     fun refreshEtas(requests: List<Triple<RouteEntry, String, Int>>) {

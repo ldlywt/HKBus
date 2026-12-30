@@ -81,7 +81,8 @@ object ZhHans {
         "個" to "个",
     )
     private val phraseKeys: List<String> = phrases.keys.sortedByDescending { it.length }
-    private val cache = HashMap<String, String>()
+    // Called from both IO (DB parse) and main (UI) threads.
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun toSimplified(text: String): String {
         if (text.isEmpty()) return text

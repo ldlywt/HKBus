@@ -18,6 +18,17 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        /**
+         * Real system locale, captured when the class is first loaded
+         * (before attachBaseContext applies any in-app override). Without
+         * this, switching back to "follow system" after picking a language
+         * would keep the override until the process restarts, because
+         * Locale.setDefault() below is process-wide.
+         */
+        val systemLocale: Locale = Locale.getDefault()
+    }
+
     /**
      * In-app language switch: wrap the base context with the chosen locale
      * so string resources resolve from values / values-zh-rCN / values-zh-rHK.
@@ -32,6 +43,7 @@ class MainActivity : ComponentActivity() {
             AppLanguage.SYSTEM -> null
         }
         if (locale == null) {
+            Locale.setDefault(systemLocale)
             super.attachBaseContext(newBase)
             return
         }

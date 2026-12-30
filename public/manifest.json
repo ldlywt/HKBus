@@ -1,7 +1,7 @@
 {
-  "short_name": "巴士預報",
-  "name": "巴士到站預報 App",
-  "description": "巴士預報（純享版），資料來源為「開放數據平台」data.gov.hk",
+  "short_name": "巴士到站",
+  "name": "巴士到站 HK Bus ETA",
+  "description": "香港巴士、港铁、小巴到站预报，免费无广告。数据来源 data.gov.hk 及各营运商公开接口。",
   "icons": [
     {
       "src": "favicon.ico",
@@ -26,6 +26,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#fedb00",
-  "background_color": "#fedb00"
+  "theme_color": "#f2f3f5",
+  "background_color": "#f2f3f5"
 }

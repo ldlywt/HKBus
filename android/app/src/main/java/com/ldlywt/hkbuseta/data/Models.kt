@@ -19,6 +19,13 @@ data class RouteEntry(
     val gtfsId: String?,
     val nlbId: String?,
     val journeyTime: String?,
+    // Precomputed search index (filled at DB parse time on IO) so filtering
+    // 3,783 routes per keystroke does not redo Simplified conversion and
+    // lower-casing on the main thread.
+    val destZhHans: String = "",
+    val origZhHans: String = "",
+    val destEnLower: String = "",
+    val origEnLower: String = "",
 ) {
     /** Stop ids of the first company that has a stop list. */
     val primaryCo: String get() = co.firstOrNull { stops[it]?.isNotEmpty() == true } ?: co.firstOrNull() ?: ""
@@ -45,6 +52,9 @@ data class MergedStop(
     val nameZh: String,
     val nameEn: String,
     val companyStops: List<Pair<String, String>>,
+    // Precomputed search index, see RouteEntry.
+    val nameZhHans: String = "",
+    val nameEnLower: String = "",
 )
 
 data class EtaEntry(

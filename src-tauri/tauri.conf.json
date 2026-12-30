@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "hk-independent-bus-eta",
+  "productName": "hk-bus-eta",
   "version": "0.1.0",
-  "identifier": "app.hkbus",
+  "identifier": "com.ldlywt.hkbuseta",
   "build": {
     "frontendDist": "../build",
     "devUrl": "http://0.0.0.0:80",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "巴士到站預報 App",
+        "title": "巴士到站 HK Bus ETA",
         "width": 600,
         "height": 800,
         "resizable": true,

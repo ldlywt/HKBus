@@ -6,6 +6,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.ldlywt.hkbuseta.data.DarkMode
@@ -104,6 +107,17 @@ fun HkBusEtaTheme(
             onSurfaceVariant = palette.sub,
             outlineVariant = palette.line,
         )
+    }
+    // Status/navigation bar icons must follow the in-app dark mode, not
+    // just the system one (enableEdgeToEdge only knows the system theme).
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? android.app.Activity)?.window
+        if (window != null) {
+            val controller = WindowCompat.getInsetsController(window, view)
+            controller.isAppearanceLightStatusBars = !dark
+            controller.isAppearanceLightNavigationBars = !dark
+        }
     }
     // No custom fontFamily: the system default font is used everywhere.
     CompositionLocalProvider(LocalPalette provides palette) {

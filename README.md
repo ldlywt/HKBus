@@ -1,133 +1,70 @@
-# 香港 - 獨立巴士預報 HK Bus ETA
+# 巴士到站 HK Bus ETA
 
-[![React](https://badges.aleen42.com/src/react.svg)](http://reactjs.org/)
-[![Test](https://github.com/hkbus/hk-independent-bus-eta/actions/workflows/node.js.yml/badge.svg)](https://hkbus.app)
+[English](README.en.md)
 
-無廣告的巴士預報站整合了香港巴士（九巴、龍運、城巴、嶼巴、港鐵巴士）、綠色小巴、輕鐵及港鐵的到站預報，介面清晣直接，力求讓用戶快速獲得所需資訊。
+免费、无广告的香港公共交通到站预报：整合巴士（九巴、龙运、城巴、屿巴、港铁巴士）、绿色小巴、轻铁和港铁的实时到站时间，界面直接，打开就能查下一班车还有几分钟。
 
-An ad-free bus ETA site for Hong Kong, with arrival times from KMB, LWB, CTB, NLB, green minibus, light rail, and MTR, with a clutter-free UI that lets you get what you need, fast.
+这是 [ldlywt](https://github.com/ldlywt) 维护的版本，包含两个客户端：
 
-## About this fork 關於此 Fork
+- **Android 版**：Kotlin + Jetpack Compose 原生开发，包名 `com.ldlywt.hkbuseta`，代码在 [`android/`](android/) 目录。
+- **网页版**：React + Material-UI，代码在仓库根目录 `src/`。
 
-This repository is a fork of [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta), modified by [ldlywt](https://github.com/ldlywt). It remains licensed under **GPL-3.0** (see [LICENSE](LICENSE)), with the original authors' attribution kept below.
+两个版本共用同一套路线数据和实时到站接口，界面采用同一套设计：浅灰底、白卡片、暖橙主题色（可切换五色）、系统默认字体。
 
-Changes in this fork:
+## 功能
 
-- **IdeaMemo-style UI**: light grey background, white rounded cards, warm-orange accent (five switchable theme colours in Settings), minimal outline icons, system default font.
-- **Simplified Chinese （简体中文）** in addition to Traditional Chinese and English. UI strings are generated offline with OpenCC (`scripts/generate-zh-hans.py`); stop/destination names from the data are converted at runtime with a bundled character map, no extra dependency.
-- Bottom navigation reorganised to Home / Search / Stops / Plan / Settings (Notices and Heart moved into Settings).
+- **首页**：附近车站及该站各路线到站时间、收藏路线
+- **搜索**：按路线号或目的地搜索，巴士 / 港铁 / 小巴分类
+- **车站**：附近车站列表、按站名搜索，点进车站看所有路线到站时间
+- **规划**：选起点和终点，查找直达路线（换乘规划尚未接入）
+- **路线详情**：站点时间线、逐站到站时间、收藏、切换方向
+- **三语言**：简体中文 / 繁体中文 / English，界面文案和站名、目的地都随语言切换
+- **五色主题 + 深色模式**：暖橙（默认）、蓝、绿、红、紫，深色可跟随系统
 
-本倉庫是 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的 fork，由 [ldlywt](https://github.com/ldlywt) 二次開發，繼續以 **GPL-3.0** 授權（見 [LICENSE](LICENSE)），並保留原作者署名（見下方 Contributors）。改動包括：IdeaMemo 風格 UI（淺灰底、白卡片、暖橙主題色，設定內可切換五色、極簡線條圖標、系統默認字體）、新增簡體中文（界面文案由 OpenCC 離線生成，站名/目的地以內置字符映射即時轉換）、底部導航改為首頁/搜尋/車站/規劃/設定（通告與 Heart 移入設定）。
+尚未接入（不冒充已实现）：地图、换乘规划、渡轮实时到站、天气提示（Android 版）。
 
-## Android 版（Jetpack Compose）
+## Android 版
 
-`android/` 目錄是原生 Android 版，Kotlin + Jetpack Compose (Material 3) 編寫，包名 `com.ldlywt.hkbuseta`，minSdk 26 / targetSdk 35。五個分頁（首頁/搜尋/車站/規劃/設定）、簡體中文/繁體中文/English 三語言、五色主題、深色模式，UI 按 IdeaMemo 風格（淺灰底、白卡片、暖橙主題色、系統默認字體）。
+- 包名：`com.ldlywt.hkbuseta`
+- 技术：Kotlin、Jetpack Compose (Material 3)，minSdk 26 / targetSdk 35
+- 依赖保持最少：网络用 `HttpURLConnection`，JSON 用 `org.json`；无地图 SDK、无 Firebase、无广告和统计
 
-- 構建：用 Android Studio 打開 `android/` 目錄，等待 Gradle 同步後 Run；或命令列在 `android/` 下執行 `./gradlew :app:assembleDebug`（需要 JDK 17 與 Android SDK 35）。
-- 數據來源：路線/車站/票價數據庫與網頁版相同（HK Bus Crawling 的 `routeFareList.min.json`，主站 data.hkbus.app，備用 hkbus.github.io/hk-bus-crawling，本地緩存並以 md5 判斷更新）；實時到站來自 data.gov.hk 及各營運商接口（九巴、城巴、嶼巴、綠色小巴、港鐵、輕鐵、港鐵巴士；渡輪暫無實時數據）。
-- 無地圖 SDK、無 Firebase、無廣告/統計；網絡用 HttpURLConnection、JSON 用 org.json，依賴保持最少。
-- 本 Android 版同樣以 **GPL-3.0** 授權（見 [LICENSE](LICENSE)），基於 hkbus/hk-independent-bus-eta 二次開發，保留原作者署名（見下方 Contributors）。App 圖標為自繪，未使用原項目 Logo。
+本地编译：
 
-Android app in `android/`: Kotlin + Jetpack Compose (Material 3), package `com.ldlywt.hkbuseta`, minSdk 26 / targetSdk 35. Open `android/` in Android Studio to build, or run `./gradlew :app:assembleDebug` inside `android/` (JDK 17 + Android SDK 35 required). Same data sources as the web version; GPL-3.0 with original attribution kept.
+```bash
+# 用 Android Studio 打开 android/ 目录，等待同步后 Run
+# 或命令行（需要 JDK 17 + Android SDK 35）：
+cd android
+./gradlew :app:assembleDebug
+```
 
-## 常見問題 FAQ
+注意：仓库里暂时缺 `android/gradle/wrapper/gradle-wrapper.jar`。用 Android Studio 打开时使用其自带 Gradle 即可同步构建；想用命令行 `./gradlew`，先在 `android/` 下执行 `gradle wrapper --gradle-version 8.9` 补上该文件。
 
-[常見問題 FAQ](https://github.com/hkbus/hk-independent-bus-eta/wiki/%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C-FAQ)
+## 网页版
 
-## 資料來源 Data Sources
+需要 Node.js 和 yarn：
 
-本網站一切到站預報資料均來自[資料一站通](https://data.gov.hk)、[空間數據共享平台](https://portal.csdi.gov.hk/csdi-webpage/)及相關機構，路線及收費資料來自[HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling/)
+```bash
+yarn install
+npx vite        # 开发服务器（package.json 的 start 脚本是 Windows .cmd，跨平台请用这条）
+npx vite build  # 生产构建，输出到 build/
+```
 
-ETA data is from [DATA.GOV.HK](https://data.gov.hk), [Common Data Spatial Infrastructure](https://portal.csdi.gov.hk/csdi-webpage/) and respective providers. Route and fare data from [HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling/).
+## 数据来源
 
-## Note
+- 路线、车站、票价数据：[HK Bus Crawling](https://github.com/hkbus/hk-bus-crawling) 的路线数据库（`routeFareList.min.json`，主站 `data.hkbus.app`，备用 `hkbus.github.io/hk-bus-crawling`），本地缓存并以 md5 判断更新
+- 实时到站：[data.gov.hk](https://data.gov.hk) 及各营运商公开接口——九巴、城巴、屿巴、绿色小巴、港铁、轻铁、港铁巴士；渡轮暂无实时数据
 
-The project is a [React](https://reactjs.org/) web app with [Material-UI](https://material-ui.com/). You can clone the project and host it by your own, for personal use. Please note that there are specific setups for `package.json` (i.e., **_homepage_**) and Google Analytics Measure ID in `public/index.html`.
+数据版权归各提供方所有，本项目仅作查询展示。
 
-## Docker
+## 技术栈
 
-See `docker.md` for more information about using docker for deployment / development.
+- Android：Kotlin、Jetpack Compose、Material 3、Coroutines
+- 网页：React、TypeScript、Material-UI、Vite、i18next
+- 简体中文：界面文案由 OpenCC 离线生成（`scripts/generate-zh-hans.py`），站名等数据名以内置繁简字符映射即时转换，无额外依赖
 
-## Setup a Development Environment locally
+## 协议与署名
 
-To run this project, you need `nodejs` and `yarn`.
+本项目基于开源项目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 二次开发，原项目由 [chunlaw](https://github.com/chunlaw) 发起，贡献者包括 LOOHP、chakflying、chengkeith、cswbrian、evnchn、hk-ng、kkoyung、lifehome、louiscklaw、lzwn128、sdip15fa、skpracta、thomassth、maruk0chan 等。
 
-Go ahead to [https://nodejs.org](https://noejs.org) to download and install nodejs on your system.
-
-Once you have nodejs installed, you can run:
-
-### `npm install -g yarn`
-
-which would install yarn in your system.
-
-## Install Dependency
-
-If you have `yarn` installed, go to the project directory, run the following command:
-
-### `yarn install`
-
-This command downloads all the dependencies required to run this app and save them in the `node_modules` sub-directory.
-
-You only need to do this once, unless the project has been updated and the required dependencies have changed.
-
-## Start the app
-
-With the dependencies downloaded, in the project directory, you can run:
-
-### `yarn start`
-
-This runs the app in development mode.\
-Open [https://localhost:443](http://localhost:443) (or simply [https://localhost](http://localhost)) to view it in your browser.
-
-The page will reload if you make edits.\
-You will also see lint errors in the console.
-
-## Build the app
-
-In the project directory, you can run:
-
-### `yarn build`
-
-This command builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
-
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
-
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
-
-### `yarn production-build`
-
-Build the app with SEO optimized pages.
-
-## Contributors
-
-Project owner [chunlaw](https://github.com/chunlaw) is the initiator of the whole project. Everyone is welcome to contribute. Other contributors are listed below (ordered by alphabetical order):
-
-[LOOHP](https://github.com/LOOHP)
-
-[chakflying](https://github.com/chakflying)
-
-[chengkeith](https://github.com/chengkeith)
-
-[cswbrian](https://github.com/cswbrian)
-
-[evnchn](https://github.com/evnchn)
-
-[hk-ng](https://github.com/hk-ng)
-
-[kkoyung](https://github.com/kkoyung)
-
-[lifehome](https://github.com/lifehome)
-
-[louiscklaw](https://github.com/louiscklaw)
-
-[lzwn128](https://github.com/lzwn128)
-
-[sdip15fa](https://github.com/sdip15fa)
-
-[skpracta](https://github.com/skpracta)
-
-[thomassth](https://github.com/thomassth)
-
-[maruk0chan](https://github.com/maruk0chan)
+本仓库的改动（IdeaMemo 风格界面、简体中文支持、Android Compose 版等）由 ldlywt 完成。整个项目继续以 **GPL-3.0** 协议开源，见 [LICENSE](LICENSE)；使用和再发布请遵守协议并保留原作者署名。本项目不是原项目的官方发布，App 图标为自绘，未使用原项目 Logo。

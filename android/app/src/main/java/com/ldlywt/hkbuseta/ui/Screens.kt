@@ -27,6 +27,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,6 @@ import com.ldlywt.hkbuseta.data.DataLanguage
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
 import com.ldlywt.hkbuseta.data.RouteEntry
-import com.ldlywt.hkbuseta.data.ZhHans
 import com.ldlywt.hkbuseta.data.destName
 import com.ldlywt.hkbuseta.data.displayName
 import com.ldlywt.hkbuseta.data.origName
@@ -277,12 +277,15 @@ fun SearchScreen(
     lang: DataLanguage,
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
 ) {
-    var query by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(SearchCategory.ALL) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var categoryName by rememberSaveable { mutableStateOf(SearchCategory.ALL.name) }
+    val category = SearchCategory.entries.firstOrNull { it.name == categoryName }
+        ?: SearchCategory.ALL
     val etaCache by vm.etaCache.collectAsState()
 
     val results = remember(db, query, category) {
         val q = query.trim()
+        val qLower = q.lowercase()
         db.routes.asSequence()
             .filter { it.inCategory(category) }
             .filter { route ->
@@ -291,10 +294,10 @@ fun SearchScreen(
                     route.route.startsWith(q, ignoreCase = true) ||
                     route.destZh.contains(q) ||
                     route.origZh.contains(q) ||
-                    ZhHans.toSimplified(route.destZh).contains(q) ||
-                    ZhHans.toSimplified(route.origZh).contains(q) ||
-                    route.destEn.contains(q, ignoreCase = true) ||
-                    route.origEn.contains(q, ignoreCase = true)
+                    route.destZhHans.contains(q) ||
+                    route.origZhHans.contains(q) ||
+                    route.destEnLower.contains(qLower) ||
+                    route.origEnLower.contains(qLower)
             }
             // Prefer the main service type unless the user typed the exact route.
             .filter { it.serviceType == "1" || it.route.equals(q, ignoreCase = true) }
@@ -325,25 +328,25 @@ fun SearchScreen(
                     FilterChip(
                         stringResource(R.string.cat_all),
                         category == SearchCategory.ALL,
-                    ) { category = SearchCategory.ALL }
+                    ) { categoryName = SearchCategory.ALL.name }
                 }
                 item {
                     FilterChip(
                         stringResource(R.string.cat_bus),
                         category == SearchCategory.BUS,
-                    ) { category = SearchCategory.BUS }
+                    ) { categoryName = SearchCategory.BUS.name }
                 }
                 item {
                     FilterChip(
                         stringResource(R.string.cat_mtr),
                         category == SearchCategory.MTR,
-                    ) { category = SearchCategory.MTR }
+                    ) { categoryName = SearchCategory.MTR.name }
                 }
                 item {
                     FilterChip(
                         stringResource(R.string.cat_minibus),
                         category == SearchCategory.MINIBUS,
-                    ) { category = SearchCategory.MINIBUS }
+                    ) { categoryName = SearchCategory.MINIBUS.name }
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -372,7 +375,7 @@ fun StopsScreen(
     onOpenStop: (MergedStop) -> Unit,
 ) {
     val palette = LocalPalette.current
-    var query by remember { mutableStateOf("") }
+    var query by rememberSaveable { mutableStateOf("") }
 
     val nearby = remember(db, location) {
         location?.let { db.mergedStops.nearestTo(it, 30) } ?: emptyList()
@@ -382,10 +385,11 @@ fun StopsScreen(
         if (q.isEmpty()) {
             emptyList()
         } else {
+            val qLower = q.lowercase()
             db.mergedStops.filter { stop ->
                 stop.nameZh.contains(q) ||
-                    ZhHans.toSimplified(stop.nameZh).contains(q) ||
-                    stop.nameEn.contains(q, ignoreCase = true)
+                    stop.nameZhHans.contains(q) ||
+                    stop.nameEnLower.contains(qLower)
             }.take(50)
         }
     }

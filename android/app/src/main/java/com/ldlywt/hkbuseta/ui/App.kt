@@ -28,6 +28,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,8 +71,19 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
         val palette = LocalPalette.current
         val dbState by vm.dbState.collectAsState()
         val location by vm.location.collectAsState()
-        var tab by remember { mutableStateOf(Tab.HOME) }
-        var destination by remember { mutableStateOf<Destination?>(null) }
+        // Saveable so language-switch recreate() and process death do not
+        // dump the user back on Home. Destination is stored as ids and
+        // resolved against the loaded DB below.
+        var tabName by rememberSaveable { mutableStateOf(Tab.HOME.name) }
+        val tab = Tab.entries.firstOrNull { it.name == tabName } ?: Tab.HOME
+        var destRouteKey by rememberSaveable { mutableStateOf<String?>(null) }
+        var destCo by rememberSaveable { mutableStateOf("") }
+        var destSeq by rememberSaveable { mutableStateOf(0) }
+        var destStopId by rememberSaveable { mutableStateOf<String?>(null) }
+        fun clearDestination() {
+            destRouteKey = null
+            destStopId = null
+        }
         val lang = remember(language) { vm.dataLanguage() }
 
         // ---- location permission + last known location ----
@@ -106,6 +118,35 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                     }
                 }.maxByOrNull { it.time }
                 vm.setLocation(best)
+                // Last-known can be hours old (or from another district);
+                // if it is stale, ask for one fresh fix as well.
+                val stale = best == null ||
+                    System.currentTimeMillis() - best.time > 5 * 60_000L
+                if (stale) {
+                    val provider = when {
+                        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
+                            LocationManager.NETWORK_PROVIDER
+                        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
+                            LocationManager.GPS_PROVIDER
+                        else -> null
+                    }
+                    if (provider != null) {
+                        if (android.os.Build.VERSION.SDK_INT >= 30) {
+                            manager.getCurrentLocation(
+                                provider,
+                                null,
+                                ContextCompat.getMainExecutor(context),
+                            ) { fresh -> vm.setLocation(fresh) }
+                        } else {
+                            @Suppress("DEPRECATION")
+                            manager.requestSingleUpdate(
+                                provider,
+                                { fresh -> vm.setLocation(fresh) },
+                                null,
+                            )
+                        }
+                    }
+                }
             } catch (e: Exception) {
                 // Location is best-effort; UI shows the unavailable state.
             }
@@ -128,7 +169,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
             )
         }
 
-        BackHandler(enabled = destination != null) { destination = null }
+        BackHandler(enabled = destRouteKey != null || destStopId != null) { clearDestination() }
 
         Column(
             Modifier
@@ -181,7 +222,20 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                     is DbState.Ready -> {
                         val db = state.db
                         val openRoute: (RouteEntry, String, Int) -> Unit = { route, co, seq ->
-                            destination = Destination.RouteDetail(route, co, seq)
+                            destRouteKey = route.key
+                            destCo = co
+                            destSeq = seq
+                            destStopId = null
+                        }
+                        val destRoute = destRouteKey?.let { db.routeByKey[it] }
+                        val destStop = remember(db, destStopId) {
+                            destStopId?.let { id -> db.mergedStops.firstOrNull { it.id == id } }
+                        }
+                        val destination: Destination? = when {
+                            destRoute != null ->
+                                Destination.RouteDetail(destRoute, destCo, destSeq)
+                            destStop != null -> Destination.StopDetail(destStop)
+                            else -> null
                         }
                         when (val dest = destination) {
                             is Destination.RouteDetail -> RouteDetailScreen(
@@ -191,7 +245,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 route = dest.route,
                                 co = dest.co,
                                 highlightSeq = dest.seq,
-                                onBack = { destination = null },
+                                onBack = { clearDestination() },
                                 onOpenRoute = openRoute,
                             )
                             is Destination.StopDetail -> StopDetailScreen(
@@ -199,7 +253,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 db = db,
                                 lang = lang,
                                 stop = dest.stop,
-                                onBack = { destination = null },
+                                onBack = { clearDestination() },
                                 onOpenRoute = openRoute,
                             )
                             null -> when (tab) {
@@ -211,7 +265,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     hasLocationPermission = hasLocationPermission,
                                     onRequestLocation = { requestLocation() },
                                     onOpenRoute = openRoute,
-                                    onOpenStop = { destination = Destination.StopDetail(it) },
+                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
                                 )
                                 Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
                                 Tab.STOPS -> StopsScreen(
@@ -220,7 +274,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     location = location,
                                     hasLocationPermission = hasLocationPermission,
                                     onRequestLocation = { requestLocation() },
-                                    onOpenStop = { destination = Destination.StopDetail(it) },
+                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
                                 )
                                 Tab.PLAN -> PlanScreen(vm, db, lang, openRoute)
                                 Tab.SETTINGS -> SettingsScreen(vm, onLanguageChanged)
@@ -231,10 +285,10 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
             }
             BottomNav(
                 tab = tab,
-                destinationOpen = destination != null,
+                destinationOpen = destRouteKey != null || destStopId != null,
                 onSelect = {
-                    tab = it
-                    destination = null
+                    tabName = it.name
+                    clearDestination()
                 },
             )
         }

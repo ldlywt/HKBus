@@ -31,6 +31,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,6 @@ import com.ldlywt.hkbuseta.data.EtaState
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
 import com.ldlywt.hkbuseta.data.RouteEntry
-import com.ldlywt.hkbuseta.data.ZhHans
 import com.ldlywt.hkbuseta.data.destName
 import com.ldlywt.hkbuseta.data.displayName
 import com.ldlywt.hkbuseta.data.origName
@@ -79,7 +79,10 @@ fun findDirectPlans(
         for ((co, stopIds) in route.stops) {
             val fromSeq = stopIds.indexOfFirst { (co to it) in fromIds }
             if (fromSeq < 0) continue
-            val toSeq = stopIds.indexOfFirst { (co to it) in toIds }
+            // Search after fromSeq: loop/circular routes may pass the
+            // destination stop earlier as well as later.
+            val toSeq = (fromSeq + 1 until stopIds.size)
+                .firstOrNull { (co to stopIds[it]) in toIds } ?: -1
             if (toSeq > fromSeq) {
                 plans += DirectPlan(route, co, fromSeq, toSeq)
                 break
@@ -100,8 +103,14 @@ fun PlanScreen(
 ) {
     val palette = LocalPalette.current
     val etaCache by vm.etaCache.collectAsState()
-    var from by remember { mutableStateOf<MergedStop?>(null) }
-    var to by remember { mutableStateOf<MergedStop?>(null) }
+    var fromId by rememberSaveable { mutableStateOf<String?>(null) }
+    var toId by rememberSaveable { mutableStateOf<String?>(null) }
+    val from = remember(db, fromId) {
+        fromId?.let { id -> db.mergedStops.firstOrNull { it.id == id } }
+    }
+    val to = remember(db, toId) {
+        toId?.let { id -> db.mergedStops.firstOrNull { it.id == id } }
+    }
     var pickingFrom by remember { mutableStateOf<Boolean?>(null) } // true=from, false=to
     var plans by remember { mutableStateOf<List<DirectPlan>?>(null) }
 
@@ -138,9 +147,9 @@ fun PlanScreen(
                                 .clip(RoundedCornerShape(11.dp))
                                 .background(palette.accentSoft)
                                 .clickable {
-                                    val tmp = from
-                                    from = to
-                                    to = tmp
+                                    val tmp = fromId
+                                    fromId = toId
+                                    toId = tmp
                                     plans = null
                                 },
                             contentAlignment = Alignment.Center,
@@ -221,7 +230,7 @@ fun PlanScreen(
             lang = lang,
             onDismiss = { pickingFrom = null },
             onPick = { stop ->
-                if (isFrom) from = stop else to = stop
+                if (isFrom) fromId = stop.id else toId = stop.id
                 plans = null
                 pickingFrom = null
             },
@@ -298,10 +307,11 @@ fun StopPickerDialog(
         if (q.isEmpty()) {
             emptyList()
         } else {
+            val qLower = q.lowercase()
             db.mergedStops.filter { stop ->
                 stop.nameZh.contains(q) ||
-                    ZhHans.toSimplified(stop.nameZh).contains(q) ||
-                    stop.nameEn.contains(q, ignoreCase = true)
+                    stop.nameZhHans.contains(q) ||
+                    stop.nameEnLower.contains(qLower)
             }.take(40)
         }
     }

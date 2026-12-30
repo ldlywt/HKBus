@@ -1,5 +1,5 @@
 {
-  "name": "hk-independent-bus-eta",
+  "name": "ldlywt-hk-bus-eta",
   "version": "11.2.0",
   "private": true,
   "scripts": {
@@ -113,7 +113,6 @@
     "not dead",
     "not op_mini all"
   ],
-  "homepage": "https://hkbus.app/",
   "license": "GPL-3.0-only",
   "type": "module"
 }

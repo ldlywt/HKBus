@@ -351,5 +351,3 @@ fun LoadingState(text: String) {
     }
 }
 
-fun formatDistance(meters: Float): Pair<Int, Boolean> =
-    if (meters < 1000f) meters.toInt() to false else (meters / 100f).toInt() to true

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Route database cache is re-downloadable; keep it out of backups. -->
+<full-backup-content>
+    <exclude domain="file" path="routeFareList.min.json" />
+    <exclude domain="file" path="routeFareList.md5" />
+</full-backup-content>

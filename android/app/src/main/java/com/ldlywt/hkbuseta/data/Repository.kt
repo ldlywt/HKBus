@@ -48,27 +48,50 @@ class Repository(context: Context) {
         val routesByCompanyStop: Map<Pair<String, String>, List<Pair<RouteEntry, Int>>>,
     )
 
-    /** Load DB from cache when unchanged, otherwise download. Blocking: call on IO. */
+    /**
+     * Load DB from cache when unchanged, otherwise download. Blocking: call
+     * on IO. Downloaded data is parsed before it replaces the cache, and
+     * cache writes are atomic (temp file + rename), so a truncated download
+     * or a killed process can never leave a corrupt cache that fails every
+     * launch until the upstream md5 changes. A corrupt cache falls back to
+     * re-downloading instead of failing.
+     */
     fun loadDatabase(forceRefresh: Boolean = false): Database {
         val remoteMd5 = if (forceRefresh) null else fetchMd5()
         val cachedMd5 = if (md5File.exists()) md5File.readText().trim() else null
-        val jsonText: String = when {
-            cacheFile.exists() && !forceRefresh && remoteMd5 != null && remoteMd5 == cachedMd5 ->
-                cacheFile.readText()
-            else -> {
-                val downloaded = downloadDb()
-                if (downloaded != null) {
-                    cacheFile.writeText(downloaded)
-                    (remoteMd5 ?: fetchMd5())?.let { md5File.writeText(it) }
-                    downloaded
-                } else if (cacheFile.exists()) {
-                    cacheFile.readText()
-                } else {
-                    throw IllegalStateException("Route database download failed and no cache exists")
-                }
-            }
+        val cacheUsable = cacheFile.exists() && cacheFile.length() > 0
+        if (cacheUsable && !forceRefresh && remoteMd5 != null && remoteMd5 == cachedMd5) {
+            runCatching { return parseDatabase(cacheFile.readText()) }
+            // Corrupt cache: fall through and re-download.
         }
-        return parseDatabase(jsonText)
+        val downloaded = downloadDb()
+        if (downloaded != null) {
+            val parsed = runCatching { parseDatabase(downloaded) }.getOrNull()
+            if (parsed != null) {
+                writeAtomically(cacheFile, downloaded)
+                (remoteMd5 ?: fetchMd5())?.let { writeAtomically(md5File, it) }
+                return parsed
+            }
+            // Invalid download: keep serving the old cache if there is one.
+        }
+        if (cacheUsable) {
+            runCatching { return parseDatabase(cacheFile.readText()) }
+        }
+        throw IllegalStateException("Route database download failed and no usable cache exists")
+    }
+
+    private fun writeAtomically(target: File, text: String) {
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        try {
+            tmp.writeText(text)
+            if (!tmp.renameTo(target)) {
+                target.writeText(text)
+                tmp.delete()
+            }
+        } catch (e: Exception) {
+            tmp.delete()
+            // Cache write failure is not fatal; the parsed DB is still returned.
+        }
     }
 
     private fun fetchMd5(): String? =
@@ -92,8 +115,8 @@ class Repository(context: Context) {
                 id = id,
                 lat = loc?.optDouble("lat", 0.0) ?: 0.0,
                 lng = loc?.optDouble("lng", 0.0) ?: 0.0,
-                nameZh = name?.optString("zh") ?: "",
-                nameEn = name?.optString("en") ?: "",
+                nameZh = name?.str("zh") ?: "",
+                nameEn = name?.str("en") ?: "",
             )
         }
 
@@ -112,23 +135,31 @@ class Repository(context: Context) {
             val boundObj = o.optJSONObject("bound")
             val bound = HashMap<String, String>()
             if (boundObj != null) {
-                for (c in boundObj.keys()) bound[c] = boundObj.optString(c)
+                for (c in boundObj.keys()) bound[c] = boundObj.str(c)
             }
             routes += RouteEntry(
                 key = key,
-                route = o.optString("route"),
+                route = o.str("route"),
                 co = co,
-                origZh = o.optJSONObject("orig")?.optString("zh") ?: "",
-                origEn = o.optJSONObject("orig")?.optString("en") ?: "",
-                destZh = o.optJSONObject("dest")?.optString("zh") ?: "",
-                destEn = o.optJSONObject("dest")?.optString("en") ?: "",
+                origZh = o.optJSONObject("orig")?.str("zh") ?: "",
+                origEn = o.optJSONObject("orig")?.str("en") ?: "",
+                destZh = o.optJSONObject("dest")?.str("zh") ?: "",
+                destEn = o.optJSONObject("dest")?.str("en") ?: "",
                 fares = o.optJSONArray("fares")?.toStringList(),
-                serviceType = o.optString("serviceType", "1"),
+                serviceType = o.str("serviceType", "1"),
                 stops = stops,
                 bound = bound,
                 gtfsId = o.strOrNull("gtfsId"),
                 nlbId = o.strOrNull("nlbId"),
                 journeyTime = o.strOrNull("jt"),
+                destZhHans = ZhHans.toSimplified(
+                    o.optJSONObject("dest")?.str("zh") ?: "",
+                ),
+                origZhHans = ZhHans.toSimplified(
+                    o.optJSONObject("orig")?.str("zh") ?: "",
+                ),
+                destEnLower = (o.optJSONObject("dest")?.str("en") ?: "").lowercase(),
+                origEnLower = (o.optJSONObject("orig")?.str("en") ?: "").lowercase(),
             )
         }
 
@@ -141,7 +172,7 @@ class Repository(context: Context) {
             for (i in 0 until tuples.length()) {
                 val pair = tuples.optJSONArray(i) ?: continue
                 if (pair.length() >= 2) {
-                    companyStops += pair.optString(0) to pair.optString(1)
+                    companyStops += pair.str(0) to pair.str(1)
                 }
             }
             if (companyStops.isNotEmpty()) {
@@ -152,6 +183,8 @@ class Repository(context: Context) {
                     nameZh = base.nameZh,
                     nameEn = base.nameEn,
                     companyStops = companyStops,
+                    nameZhHans = ZhHans.toSimplified(base.nameZh),
+                    nameEnLower = base.nameEn.lowercase(),
                 )
             }
         }
@@ -200,7 +233,10 @@ class Repository(context: Context) {
                 else -> return EtaState.NoData // ferries etc.: no live integration
             }
             val sorted = etas.sortedWith(compareBy(nullsLast()) { it.etaMillis })
-            if (sorted.isEmpty()) EtaState.NoData else EtaState.Loaded(sorted)
+            val cutoff = System.currentTimeMillis() - 90_000L
+            val upcoming = sorted.filter { it.etaMillis == null || it.etaMillis >= cutoff }
+            val result = if (upcoming.isNotEmpty()) upcoming else sorted
+            if (result.isEmpty()) EtaState.NoData else EtaState.Loaded(result)
         } catch (e: Exception) {
             EtaState.Failed(e.message ?: "ETA request failed")
         }
@@ -212,23 +248,31 @@ class Repository(context: Context) {
         val data = httpGetJson(url)?.optJSONArray("data") ?: return emptyList()
         val bound = route.bound["kmb"] ?: ""
         val rows = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-            .filter { it.optString("dir") == bound }
+            .filter { it.str("dir") == bound }
             .sortedBy { kotlin.math.abs(it.optInt("seq", -1) - seq) }
         if (rows.isEmpty()) return emptyList()
         val nearestSeq = rows.first().optInt("seq", -1)
         return rows.filter { it.optInt("seq", -1) == nearestSeq }
             .filter {
                 route.co.size > 1 ||
-                    route.serviceType != it.optString("service_type") ||
+                    route.serviceType != it.str("service_type") ||
+                    it.optInt("seq", -1) == seq + 1
+            }
+            .filter {
+                // Circular route: at the terminus (first == last stop) only
+                // the departure seq is valid, as in upstream hk-bus-eta.
+                val stops = route.stops["kmb"].orEmpty()
+                stops.firstOrNull() != stops.lastOrNull() ||
+                    stopId != stops.firstOrNull() ||
                     it.optInt("seq", -1) == seq + 1
             }
             .map {
                 EtaEntry(
                     etaMillis = parseIso(it.strOrNull("eta")),
-                    remarkZh = it.optString("rmk_tc"),
-                    remarkEn = it.optString("rmk_en"),
-                    destZh = it.optString("dest_tc"),
-                    destEn = it.optString("dest_en"),
+                    remarkZh = it.str("rmk_tc"),
+                    remarkEn = it.str("rmk_en"),
+                    destZh = it.str("dest_tc"),
+                    destEn = it.str("dest_en"),
                     co = "kmb",
                 )
             }
@@ -240,17 +284,17 @@ class Repository(context: Context) {
         val data = httpGetJson(url)?.optJSONArray("data") ?: return emptyList()
         val bound = route.bound["ctb"] ?: ""
         val rows = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-            .filter { bound.contains(it.optString("dir")) }
+            .filter { bound.contains(it.str("dir")) }
             .sortedBy { kotlin.math.abs(it.optInt("seq", -1) - seq) }
         if (rows.isEmpty()) return emptyList()
         val nearestSeq = rows.first().optInt("seq", -1)
         return rows.filter { it.optInt("seq", -1) == nearestSeq }.map {
             EtaEntry(
                 etaMillis = parseIso(it.strOrNull("eta")),
-                remarkZh = it.optString("rmk_tc"),
-                remarkEn = it.optString("rmk_en"),
-                destZh = it.optString("dest_tc"),
-                destEn = it.optString("dest_en"),
+                remarkZh = it.str("rmk_tc"),
+                remarkEn = it.str("rmk_en"),
+                destZh = it.str("dest_tc"),
+                destEn = it.str("dest_en"),
                 co = "ctb",
             )
         }
@@ -267,19 +311,24 @@ class Repository(context: Context) {
         for (i in 0 until arrivals.length()) {
             val e = arrivals.optJSONObject(i) ?: continue
             val time = e.strOrNull("estimatedArrivalTime") ?: continue
-            val scheduled = e.optString("departed") != "1" || e.optString("noGPS") == "1"
+            val scheduled = e.str("departed") != "1" || e.str("noGPS") == "1"
             out += EtaEntry(
                 etaMillis = parseIso(time.replace(" ", "T") + ".000+08:00"),
                 remarkZh = if (scheduled) "預定班次" else "",
                 remarkEn = if (scheduled) "Scheduled" else "",
-                destZh = if (lang == "zh") e.optString("routeVariantName") else "",
-                destEn = if (lang == "en") e.optString("routeVariantName") else "",
+                destZh = if (lang == "zh") e.str("routeVariantName") else "",
+                destEn = if (lang == "en") e.str("routeVariantName") else "",
                 co = "nlb",
             )
         }
         if (out.isEmpty()) {
             root.strOrNull("message")?.let { msg ->
-                out += EtaEntry(null, msg, msg, "", "", "nlb")
+                out += EtaEntry(
+                    null,
+                    if (lang == "zh") msg else "",
+                    if (lang == "en") msg else "",
+                    "", "", "nlb",
+                )
             }
         }
         return out
@@ -303,8 +352,8 @@ class Repository(context: Context) {
                     val e = etaArr.optJSONObject(j) ?: continue
                     out += EtaEntry(
                         etaMillis = parseIso(e.strOrNull("timestamp")),
-                        remarkZh = e.optString("remarks_tc"),
-                        remarkEn = e.optString("remarks_en"),
+                        remarkZh = e.str("remarks_tc"),
+                        remarkEn = e.str("remarks_en"),
                         destZh = "",
                         destEn = "",
                         co = "gmb",
@@ -313,8 +362,8 @@ class Repository(context: Context) {
             } else {
                 out += EtaEntry(
                     etaMillis = null,
-                    remarkZh = row.optString("description_tc"),
-                    remarkEn = row.optString("description_en"),
+                    remarkZh = row.str("description_tc"),
+                    remarkEn = row.str("description_en"),
                     destZh = "",
                     destEn = "",
                     co = "gmb",
@@ -344,11 +393,11 @@ class Repository(context: Context) {
         val out = ArrayList<EtaEntry>()
         for (i in 0 until arr.length()) {
             val e = arr.optJSONObject(i) ?: continue
-            val destStop = db.stopById[e.optString("dest")]
+            val destStop = db.stopById[e.str("dest")]
             out += EtaEntry(
-                etaMillis = parseIso(e.optString("time").replace(" ", "T") + "+08:00"),
-                remarkZh = "${e.optString("plat")}號月台",
-                remarkEn = "Platform ${e.optString("plat")}",
+                etaMillis = parseIso(e.str("time").replace(" ", "T") + "+08:00"),
+                remarkZh = "${e.str("plat")}號月台",
+                remarkEn = "Platform ${e.str("plat")}",
                 destZh = destStop?.nameZh ?: "",
                 destEn = destStop?.nameEn ?: "",
                 co = "mtr",
@@ -370,18 +419,26 @@ class Repository(context: Context) {
             val routeList = platform.optJSONArray("route_list") ?: continue
             for (j in 0 until routeList.length()) {
                 val e = routeList.optJSONObject(j) ?: continue
-                val matchesRoute = route.route == e.optString("route_no") ||
-                    route.route == e.optString("additionalInfo1")
-                val matchesDest = e.optString("dest_ch") == route.destZh ||
-                    e.optString("dest_en").contains("Circular")
+                val matchesRoute = route.route == e.str("route_no") ||
+                    route.route == e.str("additionalInfo1")
+                val matchesDest = e.str("dest_ch") == route.destZh ||
+                    e.str("dest_en").contains("Circular")
                 if (!matchesRoute || !matchesDest || e.optInt("stop", 0) != 0) continue
-                val waitMin = e.optString("time_en").toIntOrNull() ?: 0
+                // time_en looks like "8 mins", "Arriving", "Departing" or "-".
+                val waitMin = e.str("time_en").takeWhile { it.isDigit() }
+                    .toIntOrNull() ?: 0
+                val trainLength = e.optInt("train_length", 0)
+                val carsZh = if (trainLength > 0) " - " + "▭".repeat(trainLength) else ""
+                val extraZh = e.str("routeRemarkChi2")
+                val extraEn = e.str("routeRemarkEng2")
                 out += EtaEntry(
                     etaMillis = System.currentTimeMillis() + waitMin * 60_000L,
-                    remarkZh = "${platform.optString("platform_id")}號月台",
-                    remarkEn = "Platform ${platform.optString("platform_id")}",
-                    destZh = e.optString("dest_ch"),
-                    destEn = e.optString("dest_en"),
+                    remarkZh = "${platform.str("platform_id")}號月台$carsZh" +
+                        if (extraZh.isNotBlank()) " - $extraZh" else "",
+                    remarkEn = "Platform ${platform.str("platform_id")}$carsZh" +
+                        if (extraEn.isNotBlank()) " - $extraEn" else "",
+                    destZh = e.str("dest_ch"),
+                    destEn = e.str("dest_en"),
                     co = "lightRail",
                 )
             }
@@ -409,30 +466,37 @@ class Repository(context: Context) {
         val out = ArrayList<EtaEntry>()
         for (i in 0 until busStops.length()) {
             val stop = busStops.optJSONObject(i) ?: continue
-            if (stop.optString("busStopId") != stopId) continue
+            if (stop.str("busStopId") != stopId) continue
             val buses = stop.optJSONArray("bus") ?: continue
             for (j in 0 until buses.length()) {
                 val bus = buses.optJSONObject(j) ?: continue
-                val arrival = bus.optString("arrivalTimeInSecond")
+                val arrival = bus.str("arrivalTimeInSecond")
                 val seconds = (if (arrival == "108000") {
-                    bus.optString("departureTimeInSecond")
+                    bus.str("departureTimeInSecond")
                 } else arrival).toLongOrNull() ?: continue
-                val remark = stop.optString("busStopRemark")
-                    .ifBlank { bus.optString("busRemark") }
-                    .ifBlank { if (bus.optString("isScheduled") == "1") "預定班次" else "" }
+                // busStopRemark/busRemark come back in the requested
+                // language; only the scheduled fallback is ours to localise.
+                val apiRemark = stop.str("busStopRemark")
+                    .ifBlank { bus.str("busRemark") }
+                val scheduled = bus.str("isScheduled") == "1"
                 out += EtaEntry(
                     etaMillis = System.currentTimeMillis() + seconds * 1000L,
-                    remarkZh = remark,
-                    remarkEn = remark,
+                    remarkZh = apiRemark.ifBlank { if (scheduled) "預定班次" else "" },
+                    remarkEn = apiRemark.ifBlank { if (scheduled) "Scheduled" else "" },
                     destZh = "",
                     destEn = "",
                     co = "lrtfeeder",
                 )
             }
         }
-        if (out.isEmpty()) {
+        if (busStops.length() == 0) {
             root.strOrNull("routeStatusRemarkTitle")?.let { msg ->
-                out += EtaEntry(null, msg, msg, "", "", "lrtfeeder")
+                out += EtaEntry(
+                    null,
+                    if (lang == "zh") msg else "",
+                    if (lang == "en") msg else "",
+                    "", "", "lrtfeeder",
+                )
             }
         }
         return out
@@ -494,11 +558,25 @@ class Repository(context: Context) {
 
 private fun JSONObject.strOrNull(name: String): String? {
     if (!has(name) || isNull(name)) return null
-    val value = optString(name)
-    return value.ifBlank { null }
+    return str(name).ifBlank { null }
+}
+
+/**
+ * Null-safe optString: Android's org.json returns the literal string
+ * "null" for JSON null values, which would otherwise leak into the UI
+ * (e.g. MTR Bus busRemark is often JSON null).
+ */
+private fun JSONObject.str(name: String, fallback: String = ""): String {
+    if (!has(name) || isNull(name)) return fallback
+    return optString(name, fallback)
+}
+
+private fun JSONArray.str(index: Int): String {
+    if (isNull(index)) return ""
+    return optString(index, "")
 }
 
 private fun JSONArray?.toStringList(): List<String> {
     if (this == null) return emptyList()
-    return (0 until length()).map { optString(it) }
+    return (0 until length()).map { str(it) }
 }
