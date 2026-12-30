@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="390" height="780" viewBox="0 0 390 780" font-family="-apple-system, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif">
+  <rect width="390" height="780" rx="44" fill="#F2F3F5"/>
+  <rect x="1.5" y="1.5" width="387" height="777" rx="43" fill="none" stroke="#DDDFE3" stroke-width="3"/>
+  <!-- status bar, same colour as app background -->
+  <text x="30" y="38" font-size="16" font-weight="700" fill="#1B1D20">15:20</text>
+  <g fill="#1B1D20"><rect x="300" y="26" width="22" height="12" rx="3"/><rect x="326" y="29" width="4" height="6" rx="2"/></g>
+  <text x="270" y="38" font-size="13" font-weight="600" fill="#1B1D20">5G</text>
+  <!-- header -->
+  <rect x="24" y="58" width="54" height="54" rx="16" fill="#F2762E"/>
+  <g stroke="#FFFFFF" stroke-width="4" fill="none" stroke-linecap="round">
+    <rect x="37" y="71" width="28" height="24" rx="6"/><path d="M37 83 L65 83"/>
+  </g>
+  <circle cx="43" cy="101" r="3.5" fill="#FFFFFF"/><circle cx="59" cy="101" r="3.5" fill="#FFFFFF"/>
+  <text x="92" y="88" font-size="30" font-weight="800" fill="#1B1D20">HkBus</text>
+  <text x="92" y="110" font-size="15" fill="#8A9099">免费 · 无广告</text>
+  <circle cx="338" cy="85" r="25" fill="#FFFFFF"/>
+  <g stroke="#3A3E44" stroke-width="3.4" fill="none" stroke-linecap="round">
+    <circle cx="338" cy="85" r="7"/>
+    <path d="M338 68 v6 M338 96 v6 M321 85 h6 M349 85 h6 M326 73 l4 4 M346 93 l4 4 M350 73 l-4 4 M330 93 l-4 4"/>
+  </g>
+  <!-- notice card -->
+  <rect x="20" y="132" width="350" height="104" rx="24" fill="#FFFFFF"/>
+  <text x="40" y="168" font-size="19" font-weight="700" fill="#1B1D20">服务通告</text>
+  <text x="350" y="168" text-anchor="end" font-size="15" font-weight="600" fill="#F2762E">查看全部</text>
+  <text x="40" y="198" font-size="16" fill="#8A9099">运输署公告：除夕及元旦的特别</text>
+  <text x="40" y="222" font-size="16" fill="#8A9099">交通及运输安排</text>
+  <!-- nearby stop -->
+  <rect x="20" y="252" width="350" height="118" rx="24" fill="#FFFFFF"/>
+  <circle cx="48" cy="284" r="8" fill="none" stroke="#8A9099" stroke-width="3"/>
+  <circle cx="48" cy="284" r="3" fill="#F2762E"/>
+  <text x="66" y="290" font-size="16" fill="#8A9099">附近车站 · 139 米</text>
+  <rect x="276" y="264" width="76" height="36" rx="18" fill="#F2F3F5"/>
+  <text x="314" y="288" text-anchor="middle" font-size="15" font-weight="600" fill="#F2762E">↻ 刷新</text>
+  <text x="40" y="330" font-size="28" font-weight="800" fill="#1B1D20">香港科学园</text>
+  <text x="40" y="356" font-size="15" fill="#8A9099">17 条路线 · 沙田区</text>
+  <!-- route cards -->
+  <g>
+    <rect x="20" y="386" width="350" height="92" rx="24" fill="#FFFFFF"/>
+    <rect x="38" y="404" width="78" height="56" rx="16" fill="#FDEBDD"/>
+    <text x="77" y="441" text-anchor="middle" font-size="24" font-weight="800" fill="#F2762E">43P</text>
+    <text x="132" y="426" font-size="20" font-weight="700" fill="#1B1D20">往 荃湾西站</text>
+    <text x="132" y="452" font-size="14" fill="#8A9099">九巴 · 香港科学园</text>
+    <text x="350" y="440" text-anchor="end" font-size="26" font-weight="800" fill="#F2762E">3<tspan font-size="14" font-weight="600"> 分钟</tspan></text>
+  </g>
+  <g>
+    <rect x="20" y="492" width="350" height="92" rx="24" fill="#FFFFFF"/>
+    <rect x="38" y="510" width="78" height="56" rx="16" fill="#FDEBDD"/>
+    <text x="77" y="547" text-anchor="middle" font-size="24" font-weight="800" fill="#F2762E">43S</text>
+    <text x="132" y="532" font-size="20" font-weight="700" fill="#1B1D20">往 石荫</text>
+    <text x="132" y="558" font-size="14" fill="#8A9099">九巴 · 香港科学园</text>
+    <text x="350" y="546" text-anchor="end" font-size="26" font-weight="800" fill="#F2762E">9<tspan font-size="14" font-weight="600"> 分钟</tspan></text>
+  </g>
+  <g>
+    <rect x="20" y="598" width="350" height="92" rx="24" fill="#FFFFFF"/>
+    <rect x="38" y="616" width="78" height="56" rx="16" fill="#FDEBDD"/>
+    <text x="77" y="653" text-anchor="middle" font-size="24" font-weight="800" fill="#F2762E">272K</text>
+    <text x="132" y="638" font-size="20" font-weight="700" fill="#1B1D20">往 大学站</text>
+    <text x="132" y="664" font-size="14" fill="#8A9099">九巴 · 香港科学园</text>
+    <text x="350" y="652" text-anchor="end" font-size="26" font-weight="800" fill="#F2762E">5<tspan font-size="14" font-weight="600"> 分钟</tspan></text>
+  </g>
+  <!-- bottom nav: home / favorites / search / stops / plan -->
+  <path d="M0 704 L390 704 L390 736 Q390 780 346 780 L44 780 Q0 780 0 736 Z" fill="#FFFFFF"/>
+  <g font-size="13" text-anchor="middle">
+    <g stroke="#F2762E" stroke-width="3.2" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M33 736 L47 723 L61 736 M38 733 V748 H56 V733"/>
+    </g>
+    <text x="47" y="768" font-weight="700" fill="#F2762E">首页</text>
+    <path d="M121 722 l5.4 11 12.1 1.8 -8.8 8.5 2.1 12 -10.8 -5.7 -10.8 5.7 2.1 -12 -8.8 -8.5 12.1 -1.8 Z" fill="none" stroke="#8A9099" stroke-width="3" stroke-linejoin="round"/>
+    <text x="121" y="768" fill="#8A9099">收藏</text>
+    <g stroke="#8A9099" stroke-width="3.2" fill="none" stroke-linecap="round">
+      <circle cx="192" cy="734" r="10"/><path d="M200 742 L210 752"/>
+    </g>
+    <text x="195" y="768" fill="#8A9099">搜索</text>
+    <g stroke="#8A9099" stroke-width="3.2" fill="none" stroke-linecap="round">
+      <path d="M269 752 C257 740 256 730 262 724 C268 718 278 718 284 724 C290 730 289 740 277 752 L273 756 Z"/>
+      <circle cx="273" cy="732" r="4.5"/>
+    </g>
+    <text x="273" y="768" fill="#8A9099">车站</text>
+    <g stroke="#8A9099" stroke-width="3.2" fill="none" stroke-linecap="round">
+      <circle cx="338" cy="726" r="5"/><circle cx="356" cy="750" r="5"/>
+      <path d="M338 731 C338 746 356 735 356 745"/>
+    </g>
+    <text x="347" y="768" fill="#8A9099">规划</text>
+  </g>
+</svg>
