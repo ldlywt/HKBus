@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -302,7 +304,7 @@ private fun PlanPointRow(
                 .background(if (accent) palette.accent else palette.sub),
         )
         Spacer(Modifier.width(12.dp))
-        Column {
+        Column(Modifier.weight(1f)) {
             Text(label, color = palette.sub, fontSize = 11.sp)
             Text(
                 value,
@@ -316,6 +318,7 @@ private fun PlanPointRow(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanCard(
     vm: MainViewModel,
@@ -333,9 +336,11 @@ private fun PlanCard(
             .padding(bottom = 10.dp),
     ) {
         Column {
+            // Two-line header: duration + fare on the first line, tags wrap
+            // onto the second. A single row squeezed the chips into blobs
+            // on narrow screens / large fonts.
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -343,20 +348,35 @@ private fun PlanCard(
                     color = palette.ink,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PlanTag(
-                        if (plan.transfers == 0) {
-                            stringResource(R.string.plan_direct)
-                        } else {
-                            stringResource(R.string.plan_transfer, plan.transfers)
-                        },
+                plan.totalFare?.let {
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        stringResource(R.string.plan_fare_total, it),
+                        color = palette.ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
                     )
-                    PlanTag(stringResource(R.string.plan_walk, plan.walkMeters))
-                    plan.totalFare?.let {
-                        PlanTag(stringResource(R.string.plan_fare_total, it))
-                    }
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                PlanTag(
+                    if (plan.transfers == 0) {
+                        stringResource(R.string.plan_direct)
+                    } else {
+                        stringResource(R.string.plan_transfer, plan.transfers)
+                    },
+                )
+                PlanTag(stringResource(R.string.plan_walk, plan.walkMeters))
             }
             plan.legs.forEachIndexed { index, leg ->
                 Spacer(Modifier.height(12.dp))
@@ -365,7 +385,11 @@ private fun PlanCard(
                         "⇄ ${leg.onStop.displayName(lang)}",
                         color = palette.sub,
                         fontSize = 12.sp,
-                        modifier = Modifier.padding(bottom = 6.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
                     )
                 }
                 val etaState = etaCache[vm.etaKey(leg.route, leg.co, leg.onSeq)]
@@ -378,19 +402,19 @@ private fun PlanCard(
                     etaFormat = etaFormat,
                     seq = leg.onSeq,
                 )
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
+                // Structured two lines: stop names get the full width
+                // (ellipsis only), stops/time/fare on their own line so
+                // neither squeezes the other.
+                Column(Modifier.fillMaxWidth()) {
                     Text(
                         "${leg.onStop.displayName(lang)} → " +
                             leg.offStop.displayName(lang),
                         color = palette.sub,
                         fontSize = 12.sp,
-                        modifier = Modifier.weight(1f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    Spacer(Modifier.height(2.dp))
                     Text(
                         stringResource(R.string.plan_stops_away, leg.stopsAway) +
                             " · " + stringResource(
@@ -399,6 +423,8 @@ private fun PlanCard(
                             ) + (leg.fare?.let { " · $$it" } ?: ""),
                         color = palette.sub,
                         fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -415,7 +441,14 @@ private fun PlanTag(text: String) {
             .background(palette.bg)
             .padding(horizontal = 9.dp, vertical = 4.dp),
     ) {
-        Text(text, color = palette.sub, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            text,
+            color = palette.sub,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
