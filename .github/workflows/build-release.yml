@@ -91,19 +91,72 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
-          if [ -n "$PREV_TAG" ]; then
+
+          # First release: introduce the app and its main features instead of a commit list.
+          if [ -z "$PREV_TAG" ]; then
+            cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
+          ## 中文
+
+          # HkBus 首版发布
+
+          HkBus 是一款免费、开源的香港公共交通到站预报 Android 应用，用 Kotlin + Jetpack Compose 原生实现，把开源网页版 [hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的功能带进原生体验。
+
+          ### 主要功能
+
+          - **营办商齐全**：九巴、龙运、城巴、屿巴、港铁巴士、绿色小巴、轻铁、港铁与渡轮（新渡轮、港九小轮、富裕小轮），实时到站一处看齐
+          - **附近优先**：打开即显示周边车站和下一班车，常用线路可置顶在底部导航上方
+          - **收藏贴合日常**：收藏车站与线路分两块，按上车站点分组，点星标即可取消
+          - **真实地图**：MapLibre 地图绘制路线折线与站点标记，数据来自 OpenStreetMap
+          - **路线详情**：站点时间线与逐站到站时间、地图、反向与联营切换、时刻表、行车时间及车费
+          - **跨区规划**：点对点换乘规划（最多两次换乘），含步行段、车费与地址搜索
+          - **更多实用功能**：服务通告与天文台天气警告、JSON 数据导入导出、深浅色模式、五色主题、三语（English / 简体中文 / 繁體中文）；无账号、无统计、无 Firebase
+
+          ### 下载安装
+
+          - `app-universal-release.apk`：通用包（arm64 + armeabi-v7a），适合大多数设备
+          - `app-arm64-v8a-release.apk`：64 位 ARM 专用，体积更小
+          - `app-armeabi-v7a-release.apk`：32 位 ARM 专用，体积更小
+          - 国内镜像（固定地址，始终为最新版本）：https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
+          - 系统要求：Android 8.0 及以上；安装包已使用发布密钥签名
+          - 安装时如提示「未知来源应用」，请允许浏览器或文件管理器安装；若此前安装过不同签名的测试版，请先卸载旧版
+
+          ---
+
+          ## English
+
+          # HkBus Initial Release
+
+          HkBus is a free, open-source native Android app for Hong Kong public transport arrival times, built with Kotlin + Jetpack Compose. It brings the features of the open-source [hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) web app to a native experience.
+
+          ### Key Features
+
+          - **Every operator**: KMB, Long Win, Citybus, NLB, MTR Bus, green minibuses, Light Rail, MTR and ferries (Sun Ferry, HKKF, Fortune Ferry) — real-time arrivals in one place
+          - **Nearby first**: open the app to see stops around you with the next departures; pin the services you take every day
+          - **Favourites that fit your day**: favourite stops and routes in two blocks, grouped by boarding stop, with one-tap unfavourite
+          - **Real maps**: MapLibre maps with route polylines and stop markers, built on OpenStreetMap data
+          - **Route detail**: stop timeline with per-stop ETAs, map, reverse direction and joint-operator switching, timetable, journey time and fares
+          - **Plan across town**: point-to-point journey planning with up to two transfers, walking legs, fares and address search
+          - **More**: service notices and Hong Kong Observatory weather warnings, JSON import/export, dark mode, 5 accent colours, 3 languages (English / 简体中文 / 繁體中文); no account, no analytics, no Firebase
+
+          ### Downloads & Installation
+
+          - `app-universal-release.apk`: universal build (arm64 + armeabi-v7a), recommended for most devices
+          - `app-arm64-v8a-release.apk`: 64-bit ARM only, smaller download
+          - `app-armeabi-v7a-release.apk`: 32-bit ARM only, smaller download
+          - China mirror (fixed URL, always the latest release): https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
+          - Requires Android 8.0+; all APKs are signed with the release key
+          - Allow installation from unknown sources when prompted; uninstall any previous build signed with a different key before installing
+          EOF
+          else
             CHANGES="$(git log --pretty=format:'- %s (%h)' "${PREV_TAG}..${TAG}")"
-          else
-            CHANGES="$(git log --pretty=format:'- %s (%h)' -n 20 "${TAG}")"
-          fi
-          if [ -z "$CHANGES" ]; then
-            CHANGES_ZH="- 常规维护与构建优化"
-            CHANGES_EN="- Maintenance and build improvements"
-          else
-            CHANGES_ZH="$CHANGES"
-            CHANGES_EN="$CHANGES"
-          fi
-          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+            if [ -z "$CHANGES" ]; then
+              CHANGES_ZH="- 常规维护与构建优化"
+              CHANGES_EN="- Maintenance and build improvements"
+            else
+              CHANGES_ZH="$CHANGES"
+              CHANGES_EN="$CHANGES"
+            fi
+            cat > "$RUNNER_TEMP/release-notes.md" <<EOF
           ## 中文
 
           HkBus ${TAG} 正式版已发布，支持香港巴士、专线小巴、轻铁、港铁与渡轮到站预报。免费、开源。
@@ -117,6 +170,7 @@ jobs:
           - \`app-universal-release.apk\`：通用包（arm64 + armeabi-v7a），适合大多数设备
           - \`app-arm64-v8a-release.apk\`：64 位 ARM 专用，体积更小
           - \`app-armeabi-v7a-release.apk\`：32 位 ARM 专用，体积更小
+          - 国内镜像（固定地址，始终为最新版本）：https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
           - 系统要求：Android 8.0 及以上；安装包已使用发布密钥签名
           - 安装时如提示「未知来源应用」，请允许浏览器或文件管理器安装；若此前安装过不同签名的测试版，请先卸载旧版
 
@@ -135,9 +189,11 @@ jobs:
           - \`app-universal-release.apk\`: universal build (arm64 + armeabi-v7a), recommended for most devices
           - \`app-arm64-v8a-release.apk\`: 64-bit ARM only, smaller download
           - \`app-armeabi-v7a-release.apk\`: 32-bit ARM only, smaller download
+          - China mirror (fixed URL, always the latest release): https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
           - Requires Android 8.0+; all APKs are signed with the release key
           - Allow installation from unknown sources when prompted; uninstall any previous build signed with a different key before installing
           EOF
+          fi
 
       - name: Publish GitHub Release for tags
         if: startsWith(github.ref, 'refs/tags/')
