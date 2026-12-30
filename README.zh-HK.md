@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/images/hero.svg" alt="HKBus — 香港巴士、港鐵、小巴、渡輪到站預報" width="100%" />
+<img src="docs/images/hero.zh-HK.svg" alt="HKBus — 香港巴士、港鐵、小巴、渡輪到站預報" width="100%" />
 
 # HKBus
 
@@ -30,9 +30,12 @@
 | 🔒 **不追蹤** | 無帳戶、無統計、無 Firebase，收藏數據只存喺本機 |
 
 <div align="center">
-<img src="docs/images/phone-home.svg" width="32%" alt="首頁：附近車站香港科學園與路線到站時間" />
-<img src="docs/images/phone-favorites.svg" width="32%" alt="收藏：車站與路線兩塊" />
-<img src="docs/images/phone-route-map.svg" width="32%" alt="路線詳情：香港地圖上的 43P 路線與車站" />
+<img src="docs/images/phone-home.zh-HK.svg" width="32%" alt="首頁：服務通告、附近範圍與香港科學園路線到站" />
+<img src="docs/images/phone-favorites.zh-HK.svg" width="32%" alt="收藏：按上車站分組" />
+<img src="docs/images/phone-search.zh-HK.svg" width="32%" alt="搜尋：按路線號或目的地查找" />
+<br/>
+<img src="docs/images/phone-stops.zh-HK.svg" width="32%" alt="車站：地圖與附近車站" />
+<img src="docs/images/phone-plan.zh-HK.svg" width="32%" alt="規劃：轉乘方案與車費" />
 </div>
 
 ## 📋 功能

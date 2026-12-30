@@ -30,9 +30,12 @@ A free and open-source Hong Kong public transport arrival app — buses, green m
 | 🔒 **No tracking** | No account, no analytics, no Firebase — your favourites stay on your device |
 
 <div align="center">
-<img src="docs/images/phone-home.svg" width="32%" alt="Home: nearby stop Hong Kong Science Park and route arrivals" />
-<img src="docs/images/phone-favorites.svg" width="32%" alt="Favourites: stops and routes" />
-<img src="docs/images/phone-route-map.svg" width="32%" alt="Route detail: route 43P on the Hong Kong map" />
+<img src="docs/images/phone-home.svg" width="32%" alt="Home: service notices, nearby range and route arrivals at Hong Kong Science Park" />
+<img src="docs/images/phone-favorites.svg" width="32%" alt="Favourites grouped by boarding stop" />
+<img src="docs/images/phone-search.svg" width="32%" alt="Search routes by number or destination" />
+<br/>
+<img src="docs/images/phone-stops.svg" width="32%" alt="Stops: map and nearby stops" />
+<img src="docs/images/phone-plan.svg" width="32%" alt="Journey planning with transfers and fares" />
 </div>
 
 ## 📋 Features
