@@ -1,0 +1,112 @@
+package com.ldlywt.hkbuseta.ui
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import com.ldlywt.hkbuseta.data.DarkMode
+
+/** IdeaMemo-style tokens: light grey background, white cards, warm accent. */
+object AppColors {
+    val BgLight = Color(0xFFF2F3F5)
+    val CardLight = Color(0xFFFFFFFF)
+    val InkLight = Color(0xFF1C1E21)
+    val SubLight = Color(0xFF8A8F98)
+    val LineLight = Color(0xFFECEEF0)
+
+    val BgDark = Color(0xFF17181A)
+    val CardDark = Color(0xFF232527)
+    val InkDark = Color(0xFFF2F3F5)
+    val SubDark = Color(0xFF9AA0A8)
+    val LineDark = Color(0xFF303336)
+
+    /** Five switchable theme colours, same as IdeaMemo. */
+    val Accents = listOf(
+        Color(0xFFF2762E), // warm orange (default)
+        Color(0xFF3B82F6), // blue
+        Color(0xFF22A06B), // green
+        Color(0xFFE5484D), // red
+        Color(0xFF8B5CF6), // purple
+    )
+}
+
+data class Palette(
+    val bg: Color,
+    val card: Color,
+    val ink: Color,
+    val sub: Color,
+    val line: Color,
+    val accent: Color,
+    val accentSoft: Color,
+    val dark: Boolean,
+)
+
+val LocalPalette = staticCompositionLocalOf<Palette> {
+    error("Palette not provided")
+}
+
+@Composable
+fun HkBusEtaTheme(
+    accentIndex: Int,
+    darkMode: DarkMode,
+    content: @Composable () -> Unit,
+) {
+    val dark = when (darkMode) {
+        DarkMode.SYSTEM -> isSystemInDarkTheme()
+        DarkMode.LIGHT -> false
+        DarkMode.DARK -> true
+    }
+    val accent = AppColors.Accents.getOrElse(accentIndex) { AppColors.Accents.first() }
+    val palette = if (dark) {
+        Palette(
+            bg = AppColors.BgDark,
+            card = AppColors.CardDark,
+            ink = AppColors.InkDark,
+            sub = AppColors.SubDark,
+            line = AppColors.LineDark,
+            accent = accent,
+            accentSoft = accent.copy(alpha = 0.18f),
+            dark = true,
+        )
+    } else {
+        Palette(
+            bg = AppColors.BgLight,
+            card = AppColors.CardLight,
+            ink = AppColors.InkLight,
+            sub = AppColors.SubLight,
+            line = AppColors.LineLight,
+            accent = accent,
+            accentSoft = accent.copy(alpha = 0.12f),
+            dark = false,
+        )
+    }
+    val scheme = if (dark) {
+        darkColorScheme(
+            primary = accent,
+            background = palette.bg,
+            surface = palette.card,
+            onBackground = palette.ink,
+            onSurface = palette.ink,
+            onSurfaceVariant = palette.sub,
+            outlineVariant = palette.line,
+        )
+    } else {
+        lightColorScheme(
+            primary = accent,
+            background = palette.bg,
+            surface = palette.card,
+            onBackground = palette.ink,
+            onSurface = palette.ink,
+            onSurfaceVariant = palette.sub,
+            outlineVariant = palette.line,
+        )
+    }
+    // No custom fontFamily: the system default font is used everywhere.
+    CompositionLocalProvider(LocalPalette provides palette) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}

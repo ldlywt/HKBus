@@ -1,0 +1,355 @@
+package com.ldlywt.hkbuseta.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ldlywt.hkbuseta.R
+import com.ldlywt.hkbuseta.data.DataLanguage
+import com.ldlywt.hkbuseta.data.EtaState
+import com.ldlywt.hkbuseta.data.RouteEntry
+import com.ldlywt.hkbuseta.data.destName
+import com.ldlywt.hkbuseta.data.remark
+import kotlinx.coroutines.delay
+
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    val palette = LocalPalette.current
+    var boxModifier = modifier
+        .shadow(elevation = 1.dp, shape = RoundedCornerShape(18.dp), clip = false)
+        .clip(RoundedCornerShape(18.dp))
+        .background(palette.card)
+    if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
+    Box(boxModifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+        content()
+    }
+}
+
+@Composable
+fun SectionTitle(title: String, trailing: String? = null) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 2.dp, end = 2.dp, top = 16.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.Bottom,
+    ) {
+        Text(title, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        if (trailing != null) {
+            Text(trailing, color = palette.sub, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+fun companyName(co: String): String = stringResource(
+    when (co) {
+        "kmb" -> R.string.co_kmb
+        "ctb" -> R.string.co_ctb
+        "nlb" -> R.string.co_nlb
+        "gmb" -> R.string.co_gmb
+        "mtr" -> R.string.co_mtr
+        "lightRail" -> R.string.co_lightRail
+        "lrtfeeder" -> R.string.co_lrtfeeder
+        "sunferry" -> R.string.co_sunferry
+        "hkkf" -> R.string.co_hkkf
+        "fortuneferry" -> R.string.co_fortuneferry
+        else -> R.string.co_kmb
+    },
+)
+
+@Composable
+fun companyNames(route: RouteEntry): String =
+    route.co.map { companyName(it) }.distinct().joinToString(" · ")
+
+/** Minutes until [etaMillis], ticking every 20s. Null when unknown. */
+@Composable
+fun rememberMinutesUntil(etaMillis: Long?): Int? {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    if (etaMillis == null) return null
+    return ((etaMillis - now) / 60_000L).toInt()
+}
+
+@Composable
+fun etaLabel(minutes: Int?): String = when {
+    minutes == null -> stringResource(R.string.no_eta)
+    minutes <= 0 -> stringResource(R.string.arriving)
+    else -> "$minutes ${stringResource(R.string.min_unit)}"
+}
+
+/**
+ * Unified route card from the design mock: soft accent route badge,
+ * destination, operator · stop · fare, big ETA minutes on the right,
+ * following departures as chips.
+ */
+@Composable
+fun RouteCard(
+    route: RouteEntry,
+    lang: DataLanguage,
+    etaState: EtaState?,
+    stopName: String?,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val etas = (etaState as? EtaState.Loaded)?.etas.orEmpty()
+    val firstMinutes = rememberMinutesUntil(etas.firstOrNull()?.etaMillis)
+
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp),
+        onClick = onClick,
+    ) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .width(64.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.accentSoft)
+                        .padding(vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        route.route,
+                        color = palette.accent,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        stringResource(R.string.to_dest, route.destName(lang)),
+                        color = palette.ink,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subParts = buildList {
+                        add(companyNames(route))
+                        if (!stopName.isNullOrBlank()) add(stopName)
+                        route.fareFromFirstStop?.let { add("$$it") }
+                    }
+                    Text(
+                        subParts.joinToString(" · "),
+                        color = palette.sub,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 3.dp),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Column(horizontalAlignment = Alignment.End) {
+                    when (etaState) {
+                        is EtaState.Loading -> CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = palette.accent,
+                            strokeWidth = 2.dp,
+                        )
+                        is EtaState.Loaded -> {
+                            if (firstMinutes != null) {
+                                Text(
+                                    if (firstMinutes <= 0) "0" else firstMinutes.toString(),
+                                    color = palette.accent,
+                                    fontSize = 26.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    lineHeight = 26.sp,
+                                )
+                                Text(
+                                    if (firstMinutes <= 0) {
+                                        stringResource(R.string.arriving)
+                                    } else {
+                                        stringResource(R.string.min_unit)
+                                    },
+                                    color = palette.sub,
+                                    fontSize = 11.sp,
+                                )
+                            } else {
+                                Text(
+                                    etas.firstOrNull()?.remark(lang)
+                                        ?.ifBlank { stringResource(R.string.no_eta) }
+                                        ?: stringResource(R.string.no_eta),
+                                    color = palette.sub,
+                                    fontSize = 12.sp,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        else -> Text(
+                            stringResource(R.string.no_eta),
+                            color = palette.sub,
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+            if (etas.size > 1) {
+                Spacer(Modifier.height(11.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(palette.line),
+                )
+                Spacer(Modifier.height(11.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    etas.take(3).forEachIndexed { index, eta ->
+                        val minutes = rememberMinutesUntil(eta.etaMillis)
+                        val label = if (index == 0) {
+                            "${stringResource(R.string.next_bus)} ${etaLabel(minutes)}"
+                        } else {
+                            etaLabel(minutes)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(if (index == 0) palette.accentSoft else palette.bg)
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                label,
+                                color = if (index == 0) palette.accent else palette.sub,
+                                fontSize = 12.sp,
+                                fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Normal,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.card)
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            AppIcons.Search,
+            contentDescription = null,
+            tint = palette.sub,
+            modifier = Modifier.size(18.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) {
+                Text(hint, color = palette.sub, fontSize = 15.sp)
+            }
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = TextStyle(color = palette.ink, fontSize = 15.sp),
+                cursorBrush = SolidColor(palette.accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (selected) palette.accent else palette.card)
+            .clickable { onClick() }
+            .padding(horizontal = 13.dp, vertical = 7.dp),
+    ) {
+        Text(
+            label,
+            color = if (selected) androidx.compose.ui.graphics.Color.White else palette.sub,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        )
+    }
+}
+
+@Composable
+fun EmptyState(text: String) {
+    val palette = LocalPalette.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 36.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = palette.sub, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun LoadingState(text: String) {
+    val palette = LocalPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(color = palette.accent)
+        Spacer(Modifier.height(14.dp))
+        Text(text, color = palette.sub, fontSize = 13.sp)
+    }
+}
+
+fun formatDistance(meters: Float): Pair<Int, Boolean> =
+    if (meters < 1000f) meters.toInt() to false else (meters / 100f).toInt() to true

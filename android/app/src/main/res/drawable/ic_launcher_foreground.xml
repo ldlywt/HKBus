@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Self-drawn white bus on transparent background (adaptive icon foreground).
+     Not the original project's logo. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- bus body -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M32,26 h44 a8,8 0 0 1 8,8 v34 a6,6 0 0 1 -6,6 h-4 v6 a4,4 0 0 1 -8,0 v-6 H42 v6 a4,4 0 0 1 -8,0 v-6 h-4 a6,6 0 0 1 -6,-6 V34 a8,8 0 0 1 8,-8 z" />
+    <!-- windshield + route sign, cut out with the background orange -->
+    <path
+        android:fillColor="#F2762E"
+        android:pathData="M31,36 h46 v16 h-46 z" />
+    <path
+        android:fillColor="#F2762E"
+        android:pathData="M44,29.5 h20 v4 h-20 z" />
+    <!-- headlights -->
+    <path
+        android:fillColor="#F2762E"
+        android:pathData="M31,60 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+    <path
+        android:fillColor="#F2762E"
+        android:pathData="M77,60 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+    <!-- grille -->
+    <path
+        android:fillColor="#F2762E"
+        android:pathData="M45,57.5 h18 v5 h-18 z" />
+</vector>

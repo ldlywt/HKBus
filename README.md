@@ -19,6 +19,17 @@ Changes in this fork:
 
 本倉庫是 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的 fork，由 [ldlywt](https://github.com/ldlywt) 二次開發，繼續以 **GPL-3.0** 授權（見 [LICENSE](LICENSE)），並保留原作者署名（見下方 Contributors）。改動包括：IdeaMemo 風格 UI（淺灰底、白卡片、暖橙主題色，設定內可切換五色、極簡線條圖標、系統默認字體）、新增簡體中文（界面文案由 OpenCC 離線生成，站名/目的地以內置字符映射即時轉換）、底部導航改為首頁/搜尋/車站/規劃/設定（通告與 Heart 移入設定）。
 
+## Android 版（Jetpack Compose）
+
+`android/` 目錄是原生 Android 版，Kotlin + Jetpack Compose (Material 3) 編寫，包名 `com.ldlywt.hkbuseta`，minSdk 26 / targetSdk 35。五個分頁（首頁/搜尋/車站/規劃/設定）、簡體中文/繁體中文/English 三語言、五色主題、深色模式，UI 按 IdeaMemo 風格（淺灰底、白卡片、暖橙主題色、系統默認字體）。
+
+- 構建：用 Android Studio 打開 `android/` 目錄，等待 Gradle 同步後 Run；或命令列在 `android/` 下執行 `./gradlew :app:assembleDebug`（需要 JDK 17 與 Android SDK 35）。
+- 數據來源：路線/車站/票價數據庫與網頁版相同（HK Bus Crawling 的 `routeFareList.min.json`，主站 data.hkbus.app，備用 hkbus.github.io/hk-bus-crawling，本地緩存並以 md5 判斷更新）；實時到站來自 data.gov.hk 及各營運商接口（九巴、城巴、嶼巴、綠色小巴、港鐵、輕鐵、港鐵巴士；渡輪暫無實時數據）。
+- 無地圖 SDK、無 Firebase、無廣告/統計；網絡用 HttpURLConnection、JSON 用 org.json，依賴保持最少。
+- 本 Android 版同樣以 **GPL-3.0** 授權（見 [LICENSE](LICENSE)），基於 hkbus/hk-independent-bus-eta 二次開發，保留原作者署名（見下方 Contributors）。App 圖標為自繪，未使用原項目 Logo。
+
+Android app in `android/`: Kotlin + Jetpack Compose (Material 3), package `com.ldlywt.hkbuseta`, minSdk 26 / targetSdk 35. Open `android/` in Android Studio to build, or run `./gradlew :app:assembleDebug` inside `android/` (JDK 17 + Android SDK 35 required). Same data sources as the web version; GPL-3.0 with original attribution kept.
+
 ## 常見問題 FAQ
 
 [常見問題 FAQ](https://github.com/hkbus/hk-independent-bus-eta/wiki/%E5%B8%B8%E8%A6%8B%E5%95%8F%E9%A1%8C-FAQ)
