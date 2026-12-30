@@ -6,6 +6,13 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+    inputs:
+      notes_zh:
+        description: '中文更新说明（留空则按版本自动生成）'
+        required: false
+      notes_en:
+        description: 'English release notes (leave empty to generate automatically)'
+        required: false
 
 permissions:
   contents: write
@@ -88,12 +95,47 @@ jobs:
 
       - name: Generate bilingual release notes
         if: startsWith(github.ref, 'refs/tags/')
+        env:
+          NOTES_ZH: ${{ inputs.notes_zh }}
+          NOTES_EN: ${{ inputs.notes_en }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           PREV_TAG="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
 
+          # Custom bilingual notes supplied on workflow_dispatch take priority.
+          if [ -n "$NOTES_ZH" ] && [ -n "$NOTES_EN" ]; then
+            cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## 中文
+
+          ${NOTES_ZH}
+
+          ### 下载安装
+
+          - \`app-universal-release.apk\`：通用包（arm64 + armeabi-v7a），适合大多数设备
+          - \`app-arm64-v8a-release.apk\`：64 位 ARM 专用，体积更小
+          - \`app-armeabi-v7a-release.apk\`：32 位 ARM 专用，体积更小
+          - 国内镜像（固定地址，始终为最新版本）：https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
+          - 系统要求：Android 8.0 及以上；安装包已使用发布密钥签名
+          - 安装时如提示「未知来源应用」，请允许浏览器或文件管理器安装；若此前安装过不同签名的测试版，请先卸载旧版
+
+          ---
+
+          ## English
+
+          ${NOTES_EN}
+
+          ### Downloads & Installation
+
+          - \`app-universal-release.apk\`: universal build (arm64 + armeabi-v7a), recommended for most devices
+          - \`app-arm64-v8a-release.apk\`: 64-bit ARM only, smaller download
+          - \`app-armeabi-v7a-release.apk\`: 32-bit ARM only, smaller download
+          - China mirror (fixed URL, always the latest release): https://a83183c17e2d64af9.app.workbuddy.host/HkBus-2.0.0-release-signed.apk?sharecode=EVPRYPWUKR
+          - Requires Android 8.0+; all APKs are signed with the release key
+          - Allow installation from unknown sources when prompted; uninstall any previous build signed with a different key before installing
+          EOF
+
           # First release: introduce the app and its main features instead of a commit list.
-          if [ -z "$PREV_TAG" ]; then
+          elif [ -z "$PREV_TAG" ]; then
             cat > "$RUNNER_TEMP/release-notes.md" <<'EOF'
           ## 中文
 
