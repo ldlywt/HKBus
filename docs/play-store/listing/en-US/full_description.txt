@@ -1,0 +1,16 @@
+HKBus tells you, in minutes, when your next ride arrives anywhere in Hong Kong.
+
+• Live arrivals for KMB, Citybus, New Lantao Bus, green minibuses, MTR, Light Rail, MTR Bus and ferries
+• Nearby stops and routes around you, sorted by the next arrival, with an adjustable search range
+• Favourites grouped by boarding stop, so the same route in different directions is never confusing
+• Route pages with a progress track showing where the next bus is, timetables, journey time, fares (including JoyYou and holiday fares) and service notices
+• Journey planning with direct routes and up to two transfers
+• Stop map, route and destination search with a route-number keypad
+• Service notices and Transport Department special traffic news
+• Simplified Chinese, Traditional Chinese and English; five theme colours and dark mode
+
+Free and open source — no ads, no accounts, no tracking. Your location and favourites never leave your phone.
+
+HKBus is a Jetpack Compose rewrite forked from the open-source hk-independent-bus-eta project (GPL-3.0), with thanks to its author chunlaw and contributors. Route, stop and fare data come from the HK Bus Crawling database; live arrivals from data.gov.hk and the operators. Map © OpenStreetMap contributors, tiles by OpenFreeMap.
+
+Source code: https://github.com/ldlywt/HKBus

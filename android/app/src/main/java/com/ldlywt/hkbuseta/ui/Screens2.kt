@@ -961,6 +961,23 @@ fun SettingsScreen(
                     )
                     DividerLine()
                     SettingActionRow(
+                        title = stringResource(R.string.privacy_policy),
+                        subtitle = stringResource(R.string.privacy_policy_sub),
+                        onClick = {
+                            runCatching {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse(
+                                            "https://github.com/ldlywt/HKBus/blob/master/docs/privacy-policy.md",
+                                        ),
+                                    ),
+                                )
+                            }
+                        },
+                    )
+                    DividerLine()
+                    SettingActionRow(
                         title = stringResource(R.string.github_repo),
                         subtitle = "github.com/ldlywt/HkBus",
                         onClick = {

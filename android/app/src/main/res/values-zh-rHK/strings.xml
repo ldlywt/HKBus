@@ -198,4 +198,6 @@
     <string name="detail_at_clock">%1$s 到站</string>
     <string name="feedback">問題反饋</string>
     <string name="github_repo">GitHub 倉庫</string>
+    <string name="privacy_policy">私隱政策</string>
+    <string name="privacy_policy_sub">不收集數據 · 定位只留在本機</string>
 </resources>

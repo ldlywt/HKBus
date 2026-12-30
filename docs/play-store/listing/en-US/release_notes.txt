@@ -1,0 +1,1 @@
+First release: live arrivals for bus, MTR, minibus and ferry; nearby routes sorted by arrival; favourites by boarding stop; journey planning; Simplified / Traditional Chinese and English.

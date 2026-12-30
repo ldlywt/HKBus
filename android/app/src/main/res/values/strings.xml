@@ -198,4 +198,6 @@
     <string name="detail_at_clock">Arrives %1$s</string>
     <string name="feedback">Report an issue</string>
     <string name="github_repo">GitHub repository</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_sub">No data collected · location stays on your phone</string>
 </resources>
