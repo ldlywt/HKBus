@@ -121,14 +121,9 @@ fun HomeScreen(
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
     onOpenStop: (MergedStop) -> Unit,
     onOpenNotices: () -> Unit = {},
-    onOpenCollections: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val settings by vm.settings.collectAsState()
-    val favorites by vm.favorites.collectAsState()
-    val savedEtas by vm.savedEtas.collectAsState()
-    val savedStops by vm.savedStops.collectAsState()
-    val collections by vm.collections.collectAsState()
     val weather by vm.weather.collectAsState()
     val appNotices by vm.appNotices.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
@@ -148,32 +143,8 @@ fun HomeScreen(
                 .take(8)
         } ?: emptyList()
     }
-    val favoriteRoutes = remember(db, favorites) {
-        favorites.mapNotNull { db.routeByKey[it] }
-            .sortedBy { routeSortKey(it.route) }
-    }
-    val savedEtaRoutes = remember(db, savedEtas) {
-        savedEtas.mapNotNull { resolveEtaKey(db, it) }
-    }
-    val savedStopList = remember(db, savedStops) {
-        savedStops.mapNotNull { id -> db.mergedStops.firstOrNull { it.id == id } }
-    }
-    // Smart collections: active-schedule collections first, then the rest.
-    val orderedCollections = remember(collections) {
-        collections.sortedByDescending { collectionActiveNow(it) }
-    }
-
-    LaunchedEffect(nearestRoutes, favoriteRoutes, savedEtaRoutes, orderedCollections) {
+    LaunchedEffect(nearestRoutes) {
         nearestRoutes.forEach { vm.requestEta(it.route, it.co, it.seq) }
-        favoriteRoutes.forEach { vm.requestEta(it, it.primaryCo, 0) }
-        savedEtaRoutes.forEach { (route, co, seq) -> vm.requestEta(route, co, seq) }
-        orderedCollections.forEach { collection ->
-            collection.list.forEach { key ->
-                resolveEtaKey(db, key)?.let { (route, co, seq) ->
-                    vm.requestEta(route, co, seq)
-                }
-            }
-        }
     }
 
     LazyColumn(
@@ -360,120 +331,6 @@ fun HomeScreen(
                 etaState = etaCache[vm.etaKey(item.route, item.co, item.seq)],
                 stopName = nearest?.first?.displayName(lang),
                 onClick = { onOpenRoute(item.route, item.co, item.seq) },
-                etaFormat = settings.etaFormat,
-                annotateScheduled = settings.annotateScheduled,
-                platformMode = settings.platformMode,
-            )
-        }
-        if (savedEtaRoutes.isNotEmpty()) {
-            item {
-                SectionTitle(
-                    stringResource(R.string.saved_etas),
-                    savedEtaRoutes.size.toString(),
-                )
-            }
-            items(savedEtaRoutes, key = { "saved-${it.first.key}-${it.second}-${it.third}" }) {
-                (route, co, seq) ->
-                RouteCard(
-                    route = route,
-                    lang = lang,
-                    etaState = etaCache[vm.etaKey(route, co, seq)],
-                    stopName = stopNameAt(db, route, co, seq, lang),
-                    onClick = { onOpenRoute(route, co, seq) },
-                    etaFormat = settings.etaFormat,
-                    annotateScheduled = settings.annotateScheduled,
-                    platformMode = settings.platformMode,
-                )
-            }
-        }
-        orderedCollections.forEach { collection ->
-            val resolved = collection.list.mapNotNull { resolveEtaKey(db, it) }
-            if (resolved.isNotEmpty()) {
-                item(key = "collection-title-${collection.name}") {
-                    SectionTitle(
-                        if (collectionActiveNow(collection)) {
-                            "● ${collection.name}"
-                        } else {
-                            collection.name
-                        },
-                        resolved.size.toString(),
-                    )
-                }
-                items(
-                    resolved,
-                    key = { "col-${collection.name}-${it.first.key}-${it.second}-${it.third}" },
-                ) { (route, co, seq) ->
-                    RouteCard(
-                        route = route,
-                        lang = lang,
-                        etaState = etaCache[vm.etaKey(route, co, seq)],
-                        stopName = stopNameAt(db, route, co, seq, lang),
-                        onClick = { onOpenRoute(route, co, seq) },
-                        etaFormat = settings.etaFormat,
-                        annotateScheduled = settings.annotateScheduled,
-                        platformMode = settings.platformMode,
-                    )
-                }
-            }
-        }
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SectionTitle(
-                    stringResource(R.string.collections),
-                    collections.size.toString(),
-                )
-            }
-            AppCard(
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onOpenCollections,
-            ) {
-                Text(
-                    stringResource(R.string.manage_collections),
-                    color = palette.accent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        if (savedStopList.isNotEmpty()) {
-            item {
-                SectionTitle(
-                    stringResource(R.string.saved_stops),
-                    savedStopList.size.toString(),
-                )
-            }
-            items(savedStopList, key = { "stop-${it.id}" }) { stop ->
-                StopRow(
-                    stop = stop,
-                    lang = lang,
-                    routeCount = routesAtStop(db, stop).size,
-                    distanceMeters = location?.let {
-                        distanceMeters(it.latitude, it.longitude, stop.lat, stop.lng)
-                    },
-                    onClick = { onOpenStop(stop) },
-                )
-            }
-        }
-        item {
-            SectionTitle(
-                stringResource(R.string.favorites),
-                favoriteRoutes.size.toString(),
-            )
-            if (favoriteRoutes.isEmpty()) {
-                EmptyState(stringResource(R.string.favorites_empty))
-            }
-        }
-        items(favoriteRoutes, key = { "fav-${it.key}" }) { route ->
-            RouteCard(
-                route = route,
-                lang = lang,
-                etaState = etaCache[vm.etaKey(route, route.primaryCo, 0)],
-                stopName = route.origName(lang),
-                onClick = { onOpenRoute(route, route.primaryCo, 0) },
                 etaFormat = settings.etaFormat,
                 annotateScheduled = settings.annotateScheduled,
                 platformMode = settings.platformMode,
@@ -836,6 +693,7 @@ fun StopRow(
     routeCount: Int,
     distanceMeters: Float?,
     onClick: () -> Unit,
+    etaText: String? = null,
 ) {
     val palette = LocalPalette.current
     AppCard(
@@ -868,7 +726,14 @@ fun StopRow(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            if (distanceMeters != null) {
+            if (etaText != null) {
+                Text(
+                    etaText,
+                    color = palette.accent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            } else if (distanceMeters != null) {
                 Text(
                     distanceText(distanceMeters),
                     color = palette.sub,

@@ -384,6 +384,64 @@ fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Empty-state card from the design mock: white card, centred outline icon
+ * in a soft accent circle, one grey guidance line, accent action pill.
+ */
+@Composable
+fun EmptyStateCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    text: String,
+    actionLabel: String,
+    onAction: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Text(
+                text,
+                color = palette.sub,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            Box(
+                modifier = Modifier
+                    .padding(top = 14.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.accent)
+                    .clickable { onAction() }
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
+            ) {
+                Text(
+                    actionLabel,
+                    color = androidx.compose.ui.graphics.Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun EmptyState(text: String) {
     val palette = LocalPalette.current

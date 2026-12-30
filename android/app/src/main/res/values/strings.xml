@@ -176,4 +176,10 @@
     <string name="confirm">OK</string>
     <string name="back">Back</string>
     <string name="close">Close</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="fav_lines">Saved lines</string>
+    <string name="fav_stops_empty">No saved stops yet. Star a stop to add it here.</string>
+    <string name="fav_lines_empty">No saved lines yet. Star a route or departure to add it here.</string>
+    <string name="fav_add_stop">Find a stop</string>
+    <string name="fav_add_line">Find a route</string>
 </resources>

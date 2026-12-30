@@ -91,6 +91,20 @@ object AppIcons {
         curveTo(21.4f, 10.9f, 21.4f, 13.9f, 19.5f, 15.9f)
         close()
     }
+    /** Five-point star outline for the Favorites tab. */
+    val StarOutline: ImageVector = outlineIcon("StarOutline") {
+        moveTo(12f, 3.5f)
+        lineTo(14.6f, 9f)
+        lineTo(20.5f, 9.7f)
+        lineTo(16.1f, 13.7f)
+        lineTo(17.4f, 19.5f)
+        lineTo(12f, 16.4f)
+        lineTo(6.6f, 19.5f)
+        lineTo(7.9f, 13.7f)
+        lineTo(3.5f, 9.7f)
+        lineTo(9.4f, 9f)
+        close()
+    }
     val Swap: ImageVector = outlineIcon("Swap") {
         moveTo(7f, 4f); lineTo(7f, 20f)
         moveTo(4f, 7f); lineTo(7f, 4f); lineTo(10f, 7f)

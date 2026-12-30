@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark variant: bars match the dark app background (#17181A page,
+         #232527 bottom nav) with light icons. -->
+    <style name="Theme.HkBusEta" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#17181A</item>
+        <item name="android:statusBarColor">#17181A</item>
+        <item name="android:navigationBarColor">#232527</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

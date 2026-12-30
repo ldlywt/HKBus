@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- System default font: no fontFamily is set anywhere on purpose. -->
+    <!-- System default font: no fontFamily is set anywhere on purpose.
+         Status/navigation bar colours match the app background (#F2F3F5
+         page, white bottom nav); edge-to-edge draws the same colours
+         behind the bars at runtime. -->
     <style name="Theme.HkBusEta" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#F2F3F5</item>
         <item name="android:statusBarColor">#F2F3F5</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
     </style>
 </resources>

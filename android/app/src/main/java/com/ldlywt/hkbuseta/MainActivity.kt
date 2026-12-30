@@ -6,10 +6,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ldlywt.hkbuseta.data.AppLanguage
 import com.ldlywt.hkbuseta.data.Prefs
@@ -55,21 +51,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Edge-to-edge with transparent bars: the app background (light
+        // grey / dark) is drawn behind the status and navigation bars, so
+        // they always match the page. No Scaffold here on purpose: a
+        // Scaffold outside HkBusEtaTheme would paint the default Material
+        // colour behind the status bar.
         enableEdgeToEdge()
         setContent {
             val vm: MainViewModel = viewModel()
-            Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                androidx.compose.foundation.layout.Box(
-                    Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                ) {
-                    HkBusEtaApp(
-                        vm = vm,
-                        onLanguageChanged = { recreate() },
-                    )
-                }
-            }
+            HkBusEtaApp(
+                vm = vm,
+                onLanguageChanged = { recreate() },
+            )
         }
     }
 }

@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -44,16 +46,18 @@ import androidx.core.content.ContextCompat
 import com.ldlywt.hkbuseta.DbState
 import com.ldlywt.hkbuseta.MainViewModel
 import com.ldlywt.hkbuseta.R
-import com.ldlywt.hkbuseta.data.AppLanguage
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.RouteEntry
 
+// Bottom navigation order from the confirmed design: Home, Favorites,
+// Search, Stops, Plan. Settings lives behind the gear at the top-right
+// of the home top bar, not in the bottom nav.
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, AppIcons.Home),
+    FAVORITES(R.string.tab_favorites, AppIcons.StarOutline),
     SEARCH(R.string.tab_search, AppIcons.Search),
     STOPS(R.string.tab_stops, AppIcons.Pin),
     PLAN(R.string.tab_plan, AppIcons.Plan),
-    SETTINGS(R.string.tab_settings, AppIcons.Settings),
 }
 
 sealed interface Destination {
@@ -62,6 +66,7 @@ sealed interface Destination {
     data object Notice : Destination
     data object Emotion : Destination
     data object Collections : Destination
+    data object Settings : Destination
 }
 
 @Composable
@@ -188,13 +193,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                 .fillMaxSize()
                 .background(palette.bg),
         ) {
-            TopBar(
-                language = language,
-                onLanguage = { picked ->
-                    vm.setLanguage(picked)
-                    onLanguageChanged()
-                },
-            )
+            TopBar(onSettings = { destPage = "settings" })
             Box(Modifier.weight(1f)) {
                 when (val state = dbState) {
                     is DbState.Loading -> LoadingState(stringResource(R.string.loading_data))
@@ -250,6 +249,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             destPage == "notice" -> Destination.Notice
                             destPage == "emotion" -> Destination.Emotion
                             destPage == "collections" -> Destination.Collections
+                            destPage == "settings" -> Destination.Settings
                             else -> null
                         }
                         when (val dest = destination) {
@@ -280,6 +280,14 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 vm = vm,
                                 onBack = { clearDestination() },
                             )
+                            Destination.Settings -> SettingsScreen(
+                                vm,
+                                onLanguageChanged,
+                                onBack = { clearDestination() },
+                                onOpenNotices = { destPage = "notice" },
+                                onOpenEmotion = { destPage = "emotion" },
+                                onOpenCollections = { destPage = "collections" },
+                            )
                             Destination.Collections -> CollectionsScreen(
                                 vm = vm,
                                 db = db,
@@ -298,7 +306,16 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onOpenRoute = openRoute,
                                     onOpenStop = { destStopId = it.id; destRouteKey = null },
                                     onOpenNotices = { destPage = "notice" },
+                                )
+                                Tab.FAVORITES -> FavoritesScreen(
+                                    vm = vm,
+                                    db = db,
+                                    lang = lang,
+                                    onOpenRoute = openRoute,
+                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
                                     onOpenCollections = { destPage = "collections" },
+                                    onGoStops = { tabName = Tab.STOPS.name },
+                                    onGoSearch = { tabName = Tab.SEARCH.name },
                                 )
                                 Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
                                 Tab.STOPS -> StopsScreen(
@@ -311,13 +328,6 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 )
                                 Tab.PLAN -> PlanScreen(
                                     vm, db, lang, location, openRoute,
-                                )
-                                Tab.SETTINGS -> SettingsScreen(
-                                    vm,
-                                    onLanguageChanged,
-                                    onOpenNotices = { destPage = "notice" },
-                                    onOpenEmotion = { destPage = "emotion" },
-                                    onOpenCollections = { destPage = "collections" },
                                 )
                             }
                         }
@@ -348,12 +358,13 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
+private fun TopBar(onSettings: () -> Unit) {
     val palette = LocalPalette.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 10.dp),
+            .statusBarsPadding()
+            .padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -384,34 +395,22 @@ private fun TopBar(language: AppLanguage, onLanguage: (AppLanguage) -> Unit) {
                 fontSize = 12.sp,
             )
         }
-        // Language quick switch: 简 / 繁 / EN
-        Row(
+        // Settings entry: white circular gear button at the top-right.
+        // Language switching lives in Settings only.
+        Box(
             modifier = Modifier
+                .size(40.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(palette.card)
-                .padding(3.dp),
+                .clickable { onSettings() },
+            contentAlignment = Alignment.Center,
         ) {
-            listOf(
-                AppLanguage.SIMPLIFIED to "简",
-                AppLanguage.TRADITIONAL to "繁",
-                AppLanguage.ENGLISH to "EN",
-            ).forEach { (value, label) ->
-                val selected = language == value
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(if (selected) palette.accent else Color.Transparent)
-                        .clickable { onLanguage(value) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                ) {
-                    Text(
-                        label,
-                        color = if (selected) Color.White else palette.sub,
-                        fontSize = 12.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-            }
+            Icon(
+                AppIcons.Settings,
+                contentDescription = stringResource(R.string.tab_settings),
+                tint = palette.ink,
+                modifier = Modifier.size(22.dp),
+            )
         }
     }
 }
@@ -429,6 +428,7 @@ private fun BottomNav(tab: Tab, destinationOpen: Boolean, onSelect: (Tab) -> Uni
         Row(
             Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 6.dp, vertical = 8.dp),
         ) {
             Tab.entries.forEach { item ->

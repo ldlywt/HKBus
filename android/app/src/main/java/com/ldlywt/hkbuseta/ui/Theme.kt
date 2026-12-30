@@ -112,12 +112,27 @@ fun HkBusEtaTheme(
             outlineVariant = palette.line,
         )
     }
-    // Status/navigation bar icons must follow the in-app dark mode, not
-    // just the system one (enableEdgeToEdge only knows the system theme).
+    // Status/navigation bars must match the app background and their
+    // icons must follow the in-app dark mode, not just the system one
+    // (enableEdgeToEdge only knows the system theme).
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? android.app.Activity)?.window
         if (window != null) {
+            @Suppress("DEPRECATION")
+            window.statusBarColor = android.graphics.Color.argb(
+                255,
+                (palette.bg.red * 255).toInt(),
+                (palette.bg.green * 255).toInt(),
+                (palette.bg.blue * 255).toInt(),
+            )
+            @Suppress("DEPRECATION")
+            window.navigationBarColor = android.graphics.Color.argb(
+                255,
+                (palette.card.red * 255).toInt(),
+                (palette.card.green * 255).toInt(),
+                (palette.card.blue * 255).toInt(),
+            )
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !dark
             controller.isAppearanceLightNavigationBars = !dark

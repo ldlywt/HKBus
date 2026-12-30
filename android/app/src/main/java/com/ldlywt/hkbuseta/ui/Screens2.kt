@@ -586,6 +586,7 @@ fun PlanPointPickerDialog(
 fun SettingsScreen(
     vm: MainViewModel,
     onLanguageChanged: () -> Unit,
+    onBack: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
     onOpenEmotion: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
@@ -644,6 +645,37 @@ fun SettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
     ) {
         item {
+            // Header with back button: Settings is opened from the gear
+            // at the top-right of the home top bar, not a bottom tab.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(palette.card)
+                        .clickable { onBack() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        AppIcons.Back,
+                        contentDescription = stringResource(R.string.back),
+                        tint = palette.ink,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.tab_settings),
+                    color = palette.ink,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
             SectionTitle(stringResource(R.string.settings_language))
             SegmentedControl(
                 options = listOf(
