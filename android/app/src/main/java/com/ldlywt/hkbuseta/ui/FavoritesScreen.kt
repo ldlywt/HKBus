@@ -7,12 +7,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -26,6 +32,8 @@ import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
 import com.ldlywt.hkbuseta.data.RouteEntry
 import com.ldlywt.hkbuseta.data.origName
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Favorites tab (second bottom-nav button in the confirmed design).
@@ -33,6 +41,7 @@ import com.ldlywt.hkbuseta.data.origName
  * ETAs), each with its own empty state. Collections management is
  * reachable from the bottom of this page.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FavoritesScreen(
     vm: MainViewModel,
@@ -90,6 +99,26 @@ fun FavoritesScreen(
         }
     }
 
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            vm.refreshEtas(savedLines)
+            stopRoutes.values.forEach { routes ->
+                vm.refreshEtas(
+                    routes.take(6).map { Triple(it.route, it.co, it.seq) },
+                )
+            }
+            scope.launch {
+                delay(700)
+                refreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -115,7 +144,7 @@ fun FavoritesScreen(
                 )
             }
         }
-        items(savedStopList, key = { "fav-stop-${it.id}" }) { stop ->
+        itemsIndexed(savedStopList, key = { _, it -> "fav-stop-${it.id}" }) { index, stop ->
             val routes = stopRoutes[stop.id].orEmpty()
             val nearestMillis = routes.take(6)
                 .mapNotNull { item ->
@@ -125,6 +154,7 @@ fun FavoritesScreen(
                 }
                 .minOrNull()
             val minutes = rememberMinutesUntil(nearestMillis)
+            StaggerItem(index) {
             StopRow(
                 stop = stop,
                 lang = lang,
@@ -142,6 +172,7 @@ fun FavoritesScreen(
                     null
                 },
             )
+            }
         }
         // ---- Block 2: saved lines ----
         item {
@@ -158,10 +189,11 @@ fun FavoritesScreen(
                 )
             }
         }
-        items(
+        itemsIndexed(
             savedLines,
-            key = { "fav-line-${it.first.key}-${it.second}-${it.third}" },
-        ) { (route, co, seq) ->
+            key = { _, it -> "fav-line-${it.first.key}-${it.second}-${it.third}" },
+        ) { index, (route, co, seq) ->
+            StaggerItem(index) {
             RouteCard(
                 route = route,
                 lang = lang,
@@ -173,6 +205,7 @@ fun FavoritesScreen(
                 annotateScheduled = settings.annotateScheduled,
                 platformMode = settings.platformMode,
             )
+            }
         }
         // ---- Collections entry (kept from the old home screen) ----
         item {
@@ -193,5 +226,6 @@ fun FavoritesScreen(
             }
             Spacer(Modifier.height(16.dp))
         }
+    }
     }
 }

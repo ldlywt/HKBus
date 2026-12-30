@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/hero.svg" alt="HkBus — Hong Kong bus, MTR, minibus and ferry arrival times" width="100%">
+  <img src="docs/images/hero.svg" alt="HKBus — Hong Kong bus, MTR, minibus and ferry arrival times" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 <p align="center"><a href="README.md">简体中文</a></p>
 
-**HkBus** is a free, ad-free Hong Kong public transport arrival app for Android. It re-implements the React web app [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) as a native Android app with Kotlin + Jetpack Compose — same features, native implementation. Live ETA for buses (KMB, LWB, Citybus, NLB, MTR Bus), green minibuses, Light Rail, MTR and ferries (Sun Ferry, Hong Kong &amp; Kowloon Ferry, Fortune Ferry): open it and see how many minutes until the next departure.
+**HKBus** is a free, ad-free Hong Kong public transport arrival app for Android. It re-implements the React web app [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) as a native Android app with Kotlin + Jetpack Compose — same features, native implementation. Live ETA for buses (KMB, LWB, Citybus, NLB, MTR Bus), green minibuses, Light Rail, MTR and ferries (Sun Ferry, Hong Kong &amp; Kowloon Ferry, Fortune Ferry): open it and see how many minutes until the next departure.
 
 - Package: `com.ldlywt.hkbuseta`
 - UI: light grey background, white cards, warm-orange accent (five switchable theme colours), dark mode, system default font
@@ -84,4 +84,4 @@ Data remains the property of its providers; this project only displays it for lo
 
 This project is a fork of the open-source [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta), initiated by chunlaw, with contributors including LOOHP, chakflying, chengkeith, cswbrian, evnchn, hk-ng, kkoyung, lifehome, louiscklaw, lzwn128, sdip15fa, skpracta, thomassth and maruk0chan.
 
-Changes in this repository (the HkBus Android app, UI redesign, Simplified Chinese support) are by ldlywt. The whole project remains open source under **GPL-3.0** — see [LICENSE](LICENSE). Please follow the licence and keep the original attribution when using or redistributing. This is not an official release of the original project; the app icon is drawn from scratch and does not use the original logo.
+Changes in this repository (the HKBus Android app, UI redesign, Simplified Chinese support) are by ldlywt. The whole project remains open source under **GPL-3.0** — see [LICENSE](LICENSE). Please follow the licence and keep the original attribution when using or redistributing. This is not an official release of the original project; the app icon is drawn from scratch and does not use the original logo.

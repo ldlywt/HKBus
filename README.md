@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/hero.svg" alt="HkBus — 香港巴士、港铁、小巴、渡轮到站预报" width="100%">
+  <img src="docs/images/hero.svg" alt="HKBus — 香港巴士、港铁、小巴、渡轮到站预报" width="100%">
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@
 
 <p align="center"><a href="README.en.md">English</a></p>
 
-**HkBus** 是免费、无广告的香港公共交通到站预报 Android App。它把开源项目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的 React 网页版功能，用 Kotlin + Jetpack Compose 重新实现为原生安卓应用：功能保持一致，实现方式换成原生。整合巴士（九巴、龙运、城巴、屿巴、港铁巴士）、绿色小巴、轻铁、港铁和渡轮（新渡轮、港九小轮、富裕小轮）的实时到站时间，打开就能查下一班车还有几分钟。
+**HKBus** 是免费、无广告的香港公共交通到站预报 Android App。它把开源项目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 的 React 网页版功能，用 Kotlin + Jetpack Compose 重新实现为原生安卓应用：功能保持一致，实现方式换成原生。整合巴士（九巴、龙运、城巴、屿巴、港铁巴士）、绿色小巴、轻铁、港铁和渡轮（新渡轮、港九小轮、富裕小轮）的实时到站时间，打开就能查下一班车还有几分钟。
 
 - 包名：`com.ldlywt.hkbuseta`
 - 界面：浅灰底、白卡片、暖橙主题色（可切换五色）、深色模式、系统默认字体
@@ -84,4 +84,4 @@ cd android && gradle wrapper --gradle-version 8.9
 
 本项目 fork 自开源项目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta)，原项目由 chunlaw 发起，贡献者包括 LOOHP、chakflying、chengkeith、cswbrian、evnchn、hk-ng、kkoyung、lifehome、louiscklaw、lzwn128、sdip15fa、skpracta、thomassth、maruk0chan 等。
 
-本仓库的改动（HkBus 安卓版、UI 改版、简体中文支持等）由 ldlywt 完成。整个项目继续以 **GPL-3.0** 开源，见 [LICENSE](LICENSE)；使用或再分发请遵循协议并保留原作者署名。本项目不是原项目的官方发布，App 图标为自绘，不使用原项目 Logo。
+本仓库的改动（HKBus 安卓版、UI 改版、简体中文支持等）由 ldlywt 完成。整个项目继续以 **GPL-3.0** 开源，见 [LICENSE](LICENSE)；使用或再分发请遵循协议并保留原作者署名。本项目不是原项目的官方发布，App 图标为自绘，不使用原项目 Logo。

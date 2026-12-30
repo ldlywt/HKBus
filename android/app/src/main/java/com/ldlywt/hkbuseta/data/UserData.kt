@@ -117,10 +117,10 @@ object UserData {
                 }
                 decoded
             }
-            else -> throw IllegalArgumentException("Not a HkBus export file.")
+            else -> throw IllegalArgumentException("Not a HKBus export file.")
         }
         val root = Network.json.parseToJsonElement(jsonText) as? JsonObject
-            ?: throw IllegalArgumentException("Not a HkBus export file.")
+            ?: throw IllegalArgumentException("Not a HKBus export file.")
 
         fun stringList(name: String): List<String> =
             (root[name] as? JsonArray)?.mapNotNull {

@@ -7,9 +7,19 @@ import android.location.LocationManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -36,8 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -196,7 +209,13 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
             TopBar(onSettings = { destPage = "settings" })
             Box(Modifier.weight(1f)) {
                 when (val state = dbState) {
-                    is DbState.Loading -> LoadingState(stringResource(R.string.loading_data))
+                    is DbState.Loading -> Box(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        LoadingState(stringResource(R.string.loading_data))
+                    }
                     is DbState.Failed -> Column(
                         Modifier
                             .fillMaxSize()
@@ -217,7 +236,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         .padding(top = 14.dp)
                                         .clip(RoundedCornerShape(12.dp))
                                         .background(palette.accent)
-                                        .clickable { vm.loadDatabase(forceRefresh = true) }
+                                        .pressScaleClickable { vm.loadDatabase(forceRefresh = true) }
                                         .padding(horizontal = 18.dp, vertical = 10.dp),
                                 ) {
                                     Text(
@@ -252,83 +271,119 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             destPage == "settings" -> Destination.Settings
                             else -> null
                         }
-                        when (val dest = destination) {
-                            is Destination.RouteDetail -> RouteDetailScreen(
-                                vm = vm,
-                                db = db,
-                                lang = lang,
-                                route = dest.route,
-                                co = dest.co,
-                                highlightSeq = dest.seq,
-                                onBack = { clearDestination() },
-                                onOpenRoute = openRoute,
-                            )
-                            is Destination.StopDetail -> StopDetailScreen(
-                                vm = vm,
-                                db = db,
-                                lang = lang,
-                                stop = dest.stop,
-                                onBack = { clearDestination() },
-                                onOpenRoute = openRoute,
-                            )
-                            Destination.Notice -> NoticeScreen(
-                                vm = vm,
-                                lang = lang,
-                                onBack = { clearDestination() },
-                            )
-                            Destination.Emotion -> EmotionScreen(
-                                vm = vm,
-                                onBack = { clearDestination() },
-                            )
-                            Destination.Settings -> SettingsScreen(
-                                vm,
-                                onLanguageChanged,
-                                onBack = { clearDestination() },
-                                onOpenNotices = { destPage = "notice" },
-                                onOpenEmotion = { destPage = "emotion" },
-                                onOpenCollections = { destPage = "collections" },
-                            )
-                            Destination.Collections -> CollectionsScreen(
-                                vm = vm,
-                                db = db,
-                                lang = lang,
-                                onBack = { clearDestination() },
-                                onOpenRoute = openRoute,
-                            )
-                            null -> when (tab) {
-                                Tab.HOME -> HomeScreen(
+                        val destinationSlidePx =
+                            with(LocalDensity.current) { 24.dp.roundToPx() }
+                        val tabSlidePx =
+                            with(LocalDensity.current) { 16.dp.roundToPx() }
+                        AnimatedContent(
+                            targetState = destination ?: tab,
+                            modifier = Modifier.fillMaxSize(),
+                            transitionSpec = {
+                                if (targetState is Destination) {
+                                    (slideInHorizontally(tween(220)) {
+                                        destinationSlidePx
+                                    } + fadeIn(tween(220))) togetherWith
+                                        fadeOut(tween(150))
+                                } else {
+                                    (slideInVertically(tween(220)) {
+                                        tabSlidePx
+                                    } + fadeIn(tween(220))) togetherWith
+                                        fadeOut(tween(150))
+                                }
+                            },
+                            contentKey = { state ->
+                                when (state) {
+                                    is Destination.RouteDetail ->
+                                        "route:${state.route.key}:${state.co}:${state.seq}"
+                                    is Destination.StopDetail ->
+                                        "stop:${state.stop.id}"
+                                    is Destination ->
+                                        "page:${state::class.simpleName}"
+                                    is Tab -> "tab:${state.name}"
+                                    else -> state.toString()
+                                }
+                            },
+                            label = "pageSwitch",
+                        ) { target ->
+                            when (target) {
+                                is Destination.RouteDetail -> RouteDetailScreen(
                                     vm = vm,
                                     db = db,
                                     lang = lang,
-                                    location = location,
-                                    hasLocationPermission = hasLocationPermission,
-                                    onRequestLocation = { requestLocation() },
+                                    route = target.route,
+                                    co = target.co,
+                                    highlightSeq = target.seq,
+                                    onBack = { clearDestination() },
                                     onOpenRoute = openRoute,
-                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
+                                )
+                                is Destination.StopDetail -> StopDetailScreen(
+                                    vm = vm,
+                                    db = db,
+                                    lang = lang,
+                                    stop = target.stop,
+                                    onBack = { clearDestination() },
+                                    onOpenRoute = openRoute,
+                                )
+                                Destination.Notice -> NoticeScreen(
+                                    vm = vm,
+                                    lang = lang,
+                                    onBack = { clearDestination() },
+                                )
+                                Destination.Emotion -> EmotionScreen(
+                                    vm = vm,
+                                    onBack = { clearDestination() },
+                                )
+                                Destination.Settings -> SettingsScreen(
+                                    vm,
+                                    onLanguageChanged,
+                                    onBack = { clearDestination() },
                                     onOpenNotices = { destPage = "notice" },
+                                    onOpenEmotion = { destPage = "emotion" },
+                                    onOpenCollections = { destPage = "collections" },
                                 )
-                                Tab.FAVORITES -> FavoritesScreen(
+                                Destination.Collections -> CollectionsScreen(
                                     vm = vm,
                                     db = db,
                                     lang = lang,
+                                    onBack = { clearDestination() },
                                     onOpenRoute = openRoute,
-                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
-                                    onOpenCollections = { destPage = "collections" },
-                                    onGoStops = { tabName = Tab.STOPS.name },
-                                    onGoSearch = { tabName = Tab.SEARCH.name },
                                 )
-                                Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
-                                Tab.STOPS -> StopsScreen(
-                                    db = db,
-                                    lang = lang,
-                                    location = location,
-                                    hasLocationPermission = hasLocationPermission,
-                                    onRequestLocation = { requestLocation() },
-                                    onOpenStop = { destStopId = it.id; destRouteKey = null },
-                                )
-                                Tab.PLAN -> PlanScreen(
-                                    vm, db, lang, location, openRoute,
-                                )
+                                    is Tab -> when (target) {
+                                    Tab.HOME -> HomeScreen(
+                                        vm = vm,
+                                        db = db,
+                                        lang = lang,
+                                        location = location,
+                                        hasLocationPermission = hasLocationPermission,
+                                        onRequestLocation = { requestLocation() },
+                                        onOpenRoute = openRoute,
+                                        onOpenStop = { destStopId = it.id; destRouteKey = null },
+                                        onOpenNotices = { destPage = "notice" },
+                                    )
+                                    Tab.FAVORITES -> FavoritesScreen(
+                                        vm = vm,
+                                        db = db,
+                                        lang = lang,
+                                        onOpenRoute = openRoute,
+                                        onOpenStop = { destStopId = it.id; destRouteKey = null },
+                                        onOpenCollections = { destPage = "collections" },
+                                        onGoStops = { tabName = Tab.STOPS.name },
+                                        onGoSearch = { tabName = Tab.SEARCH.name },
+                                    )
+                                    Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
+                                    Tab.STOPS -> StopsScreen(
+                                        db = db,
+                                        lang = lang,
+                                        location = location,
+                                        hasLocationPermission = hasLocationPermission,
+                                        onRequestLocation = { requestLocation() },
+                                        onOpenStop = { destStopId = it.id; destRouteKey = null },
+                                    )
+                                    Tab.PLAN -> PlanScreen(
+                                        vm, db, lang, location, openRoute,
+                                    )
+                                }
+                                else -> Unit
                             }
                         }
                     }
@@ -375,10 +430,10 @@ private fun TopBar(onSettings: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                AppIcons.Bus,
+                AppIcons.SignPin,
                 contentDescription = null,
                 tint = Color.White,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(23.dp),
             )
         }
         Spacer(Modifier.width(10.dp))
@@ -386,7 +441,7 @@ private fun TopBar(onSettings: () -> Unit) {
             Text(
                 stringResource(R.string.app_name),
                 color = palette.ink,
-                fontSize = 19.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
@@ -402,7 +457,7 @@ private fun TopBar(onSettings: () -> Unit) {
                 .size(40.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(palette.card)
-                .clickable { onSettings() },
+                .pressScaleClickable { onSettings() },
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -425,35 +480,73 @@ private fun BottomNav(tab: Tab, destinationOpen: Boolean, onSelect: (Tab) -> Uni
                 .height(1.dp)
                 .background(palette.line),
         )
-        Row(
+        BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 6.dp, vertical = 8.dp),
         ) {
-            Tab.entries.forEach { item ->
-                val selected = item == tab && !destinationOpen
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onSelect(item) }
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Icon(
-                        item.icon,
-                        contentDescription = stringResource(item.labelRes),
-                        tint = if (selected) palette.accent else palette.sub,
-                        modifier = Modifier.size(22.dp),
+            val tabWidth = maxWidth / Tab.entries.size
+            val selectedIndex = Tab.entries.indexOf(tab)
+            // Sliding accent-soft capsule behind the selected tab icon.
+            val indicatorX by animateDpAsState(
+                targetValue = tabWidth * selectedIndex + (tabWidth - 52.dp) / 2,
+                animationSpec = tween(durationMillis = 250),
+                label = "navIndicatorX",
+            )
+            val indicatorAlpha by animateFloatAsState(
+                targetValue = if (destinationOpen) 0f else 1f,
+                animationSpec = tween(durationMillis = 200),
+                label = "navIndicatorAlpha",
+            )
+            Box(
+                Modifier
+                    .offset(x = indicatorX, y = 4.dp)
+                    .width(52.dp)
+                    .height(32.dp)
+                    .graphicsLayer { alpha = indicatorAlpha }
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(palette.accentSoft),
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Tab.entries.forEach { item ->
+                    val selected = item == tab && !destinationOpen
+                    val tint by animateColorAsState(
+                        targetValue = if (selected) palette.accent else palette.sub,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "navTint",
                     )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        stringResource(item.labelRes),
-                        color = if (selected) palette.accent else palette.sub,
-                        fontSize = 10.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .pressScaleClickable { onSelect(item) }
+                            .padding(vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Box(
+                            Modifier.height(32.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                item.icon,
+                                contentDescription = stringResource(item.labelRes),
+                                tint = tint,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            stringResource(item.labelRes),
+                            color = tint,
+                            fontSize = 10.sp,
+                            fontWeight = if (selected) {
+                                FontWeight.Bold
+                            } else {
+                                FontWeight.Normal
+                            },
+                        )
+                    }
                 }
             }
         }

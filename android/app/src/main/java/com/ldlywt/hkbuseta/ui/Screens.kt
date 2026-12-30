@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,6 +30,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +56,8 @@ import com.ldlywt.hkbuseta.data.origName
 import com.ldlywt.hkbuseta.distanceMeters
 import com.ldlywt.hkbuseta.nearestTo
 import java.time.LocalDateTime
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Natural sort for route numbers: 2 < 5C < 10 < A21 < N271. */
 fun routeSortKey(route: String): String {
@@ -110,6 +116,7 @@ fun collectionActiveNow(collection: RouteCollection): Boolean {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
@@ -146,7 +153,22 @@ fun HomeScreen(
     LaunchedEffect(nearestRoutes) {
         nearestRoutes.forEach { vm.requestEta(it.route, it.co, it.seq) }
     }
+    var refreshing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            refreshing = true
+            vm.refreshEtas(nearestRoutes.map { Triple(it.route, it.co, it.seq) })
+            vm.refreshWeatherAndNotices()
+            scope.launch {
+                delay(700)
+                refreshing = false
+            }
+        },
+        modifier = Modifier.fillMaxSize(),
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
@@ -323,8 +345,12 @@ fun HomeScreen(
                 }
             }
         }
-        items(nearestRoutes, key = { "near-${it.route.key}-${it.co}-${it.seq}" }) { item ->
+        itemsIndexed(
+            nearestRoutes,
+            key = { _, it -> "near-${it.route.key}-${it.co}-${it.seq}" },
+        ) { index, item ->
             Spacer(Modifier.height(10.dp))
+            StaggerItem(index) {
             RouteCard(
                 route = item.route,
                 lang = lang,
@@ -335,8 +361,10 @@ fun HomeScreen(
                 annotateScheduled = settings.annotateScheduled,
                 platformMode = settings.platformMode,
             )
+            }
         }
         item { Spacer(Modifier.height(16.dp)) }
+    }
     }
 }
 
@@ -501,7 +529,8 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
             ) {
-                items(results, key = { it.key }) { route ->
+                itemsIndexed(results, key = { _, it -> it.key }) { index, route ->
+                    StaggerItem(index) {
                     RouteCard(
                         route = route,
                         lang = lang,
@@ -515,6 +544,7 @@ fun SearchScreen(
                         annotateScheduled = settings.annotateScheduled,
                         platformMode = settings.platformMode,
                     )
+                    }
                 }
             }
         }

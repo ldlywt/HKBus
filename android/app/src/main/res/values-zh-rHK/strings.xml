@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">HkBus</string>
+    <string name="app_name">HKBus</string>
     <string name="app_subtitle">免費 · 無廣告</string>
     <string name="tab_home">首頁</string>
     <string name="tab_search">搜尋</string>

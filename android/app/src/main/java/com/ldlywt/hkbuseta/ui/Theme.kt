@@ -1,11 +1,14 @@
 package com.ldlywt.hkbuseta.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -68,7 +71,7 @@ fun HkBusEtaTheme(
         DarkMode.DARK -> true
     }
     val accent = AppColors.Accents.getOrElse(accentIndex) { AppColors.Accents.first() }
-    val palette = if (dark) {
+    val targetPalette = if (dark) {
         Palette(
             bg = AppColors.BgDark,
             card = AppColors.CardDark,
@@ -91,9 +94,32 @@ fun HkBusEtaTheme(
             dark = false,
         )
     }
+    // Smoothly cross-fade the key colours when the accent or dark mode
+    // changes instead of snapping the whole UI at once.
+    val bg by animateColorAsState(targetPalette.bg, tween(300), label = "paletteBg")
+    val card by animateColorAsState(targetPalette.card, tween(300), label = "paletteCard")
+    val ink by animateColorAsState(targetPalette.ink, tween(300), label = "paletteInk")
+    val sub by animateColorAsState(targetPalette.sub, tween(300), label = "paletteSub")
+    val line by animateColorAsState(targetPalette.line, tween(300), label = "paletteLine")
+    val animatedAccent by animateColorAsState(
+        targetPalette.accent, tween(300), label = "paletteAccent",
+    )
+    val accentSoft by animateColorAsState(
+        targetPalette.accentSoft, tween(300), label = "paletteAccentSoft",
+    )
+    val palette = Palette(
+        bg = bg,
+        card = card,
+        ink = ink,
+        sub = sub,
+        line = line,
+        accent = animatedAccent,
+        accentSoft = accentSoft,
+        dark = dark,
+    )
     val scheme = if (dark) {
         darkColorScheme(
-            primary = accent,
+            primary = palette.accent,
             background = palette.bg,
             surface = palette.card,
             onBackground = palette.ink,
@@ -103,7 +129,7 @@ fun HkBusEtaTheme(
         )
     } else {
         lightColorScheme(
-            primary = accent,
+            primary = palette.accent,
             background = palette.bg,
             surface = palette.card,
             onBackground = palette.ink,

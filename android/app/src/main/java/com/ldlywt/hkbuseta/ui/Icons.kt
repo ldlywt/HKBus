@@ -31,6 +31,24 @@ private fun outlineIcon(name: String, block: PathBuilder.() -> Unit): ImageVecto
         pathBuilder = block,
     ).build()
 
+/** Filled variant of [outlineIcon], same 24dp grid. */
+private fun filledIcon(name: String, block: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).path(
+        fill = SolidColor(Color.Black),
+        stroke = SolidColor(Color.Transparent),
+        strokeLineWidth = 1.8f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+        pathFillType = PathFillType.NonZero,
+        pathBuilder = block,
+    ).build()
+
 object AppIcons {
     val Home: ImageVector = outlineIcon("Home") {
         moveTo(4f, 11f); lineTo(12f, 4f); lineTo(20f, 11f)
@@ -104,6 +122,45 @@ object AppIcons {
         lineTo(3.5f, 9.7f)
         lineTo(9.4f, 9f)
         close()
+    }
+    /** Filled five-point star, same path as [StarOutline]. */
+    val StarFilled: ImageVector = filledIcon("StarFilled") {
+        moveTo(12f, 3.5f)
+        lineTo(14.6f, 9f)
+        lineTo(20.5f, 9.7f)
+        lineTo(16.1f, 13.7f)
+        lineTo(17.4f, 19.5f)
+        lineTo(12f, 16.4f)
+        lineTo(6.6f, 19.5f)
+        lineTo(7.9f, 13.7f)
+        lineTo(3.5f, 9.7f)
+        lineTo(9.4f, 9f)
+        close()
+    }
+    /** Bus-stop sign board with a location pin, on a pole. */
+    val SignPin: ImageVector = outlineIcon("SignPin") {
+        // sign board, rounded rect x 5..19, y 3..13
+        moveTo(7f, 3f); lineTo(17f, 3f)
+        curveTo(18.1f, 3f, 19f, 3.9f, 19f, 5f)
+        lineTo(19f, 11f)
+        curveTo(19f, 12.1f, 18.1f, 13f, 17f, 13f)
+        lineTo(7f, 13f)
+        curveTo(5.9f, 13f, 5f, 12.1f, 5f, 11f)
+        lineTo(5f, 5f)
+        curveTo(5f, 3.9f, 5.9f, 3f, 7f, 3f)
+        close()
+        // location pin inside the board
+        moveTo(12f, 11.5f)
+        curveTo(9.8f, 9.7f, 9.2f, 8.5f, 9.2f, 7.4f)
+        arcTo(2.8f, 2.8f, 0f, true, true, 14.8f, 7.4f)
+        curveTo(14.8f, 8.5f, 14.2f, 9.7f, 12f, 11.5f)
+        close()
+        moveTo(12.9f, 7.3f)
+        arcTo(0.9f, 0.9f, 0f, false, true, 11.1f, 7.3f)
+        arcTo(0.9f, 0.9f, 0f, false, true, 12.9f, 7.3f)
+        // pole and base
+        moveTo(12f, 13f); lineTo(12f, 20.5f)
+        moveTo(8f, 20.5f); lineTo(16f, 20.5f)
     }
     val Swap: ImageVector = outlineIcon("Swap") {
         moveTo(7f, 4f); lineTo(7f, 20f)

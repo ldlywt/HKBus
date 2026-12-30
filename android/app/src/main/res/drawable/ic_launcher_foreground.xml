@@ -1,31 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Self-drawn white bus on transparent background (adaptive icon foreground).
-     Not the original project's logo. -->
+<!-- HKBus icon, scheme B "bus-stop pin": white location pin holding an
+     orange bus-stop sign with a white bus, on the orange (#F2762E)
+     adaptive-icon background. Self-drawn; not the original project's logo.
+     Content spans x30-78 / y20-89.5 of the 108 viewport, inside the
+     centre-72 safe zone, so circular cropping does not cut it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- bus body -->
+    <!-- ground shadow under the pin tip -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M32,26 h44 a8,8 0 0 1 8,8 v34 a6,6 0 0 1 -6,6 h-4 v6 a4,4 0 0 1 -8,0 v-6 H42 v6 a4,4 0 0 1 -8,0 v-6 h-4 a6,6 0 0 1 -6,-6 V34 a8,8 0 0 1 8,-8 z" />
-    <!-- windshield + route sign, cut out with the background orange -->
+        android:fillAlpha="0.85"
+        android:pathData="M41,86 a13,3.5 0 1,0 26,0 a13,3.5 0 1,0 -26,0" />
+    <!-- location pin -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,80 C46,70 30,58 30,42 a24,24 0 1,1 48,0 C78,58 62,70 54,80 Z" />
+    <!-- bus-stop sign plate inside the pin, cut out in background orange -->
     <path
         android:fillColor="#F2762E"
-        android:pathData="M31,36 h46 v16 h-46 z" />
+        android:pathData="M46,29 h16 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-16 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" />
+    <!-- small bus front on the sign -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M48,34 h12 a3,3 0 0 1 3,3 v13 a2,2 0 0 1 -2,2 h-1 v1.5 a1.5,1.5 0 0 1 -3,0 v-1.5 h-6 v1.5 a1.5,1.5 0 0 1 -3,0 v-1.5 h-1 a2,2 0 0 1 -2,-2 v-13 a3,3 0 0 1 3,-3 z" />
     <path
         android:fillColor="#F2762E"
-        android:pathData="M44,29.5 h20 v4 h-20 z" />
-    <!-- headlights -->
+        android:pathData="M48,37.5 h12 v5 h-12 z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M53.4,37.5 h1.2 v5 h-1.2 z" />
     <path
         android:fillColor="#F2762E"
-        android:pathData="M31,60 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
+        android:pathData="M48.5,47.5 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" />
     <path
         android:fillColor="#F2762E"
-        android:pathData="M77,60 m-3.4,0 a3.4,3.4 0 1,0 6.8,0 a3.4,3.4 0 1,0 -6.8,0" />
-    <!-- grille -->
+        android:pathData="M59.5,47.5 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" />
     <path
         android:fillColor="#F2762E"
-        android:pathData="M45,57.5 h18 v5 h-18 z" />
+        android:pathData="M51,46.2 h6 v2.6 h-6 z" />
 </vector>

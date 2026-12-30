@@ -1,7 +1,8 @@
 package com.ldlywt.hkbuseta.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,10 +53,10 @@ fun AppCard(
 ) {
     val palette = LocalPalette.current
     var boxModifier = modifier
-        .shadow(elevation = 1.dp, shape = RoundedCornerShape(18.dp), clip = false)
-        .clip(RoundedCornerShape(18.dp))
+        .shadow(elevation = 0.5.dp, shape = RoundedCornerShape(20.dp), clip = false)
+        .clip(RoundedCornerShape(20.dp))
         .background(palette.card)
-    if (onClick != null) boxModifier = boxModifier.clickable { onClick() }
+    if (onClick != null) boxModifier = boxModifier.pressScaleClickable { onClick() }
     Box(boxModifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
         content()
     }
@@ -66,11 +68,11 @@ fun SectionTitle(title: String, trailing: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 2.dp, end = 2.dp, top = 16.dp, bottom = 10.dp),
+            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Text(title, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         if (trailing != null) {
             Text(trailing, color = palette.sub, fontSize = 12.sp)
         }
@@ -188,10 +190,9 @@ fun RouteCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .width(64.dp)
+                        .size(width = 64.dp, height = 44.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(palette.accentSoft)
-                        .padding(vertical = 9.dp),
+                        .background(palette.accentSoft),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -231,14 +232,20 @@ fun RouteCard(
                             )
                         }
                     }
-                    Text(
-                        subParts.joinToString(" · "),
-                        color = palette.sub,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 4.dp),
+                    ) {
+                        CompanyDot(route.co.firstOrNull().orEmpty())
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            subParts.joinToString(" · "),
+                            color = palette.sub,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
@@ -250,21 +257,35 @@ fun RouteCard(
                         )
                         is EtaState.Loaded -> {
                             if (firstMinutes != null) {
-                                Text(
-                                    if (firstMinutes <= 0) "0" else firstMinutes.toString(),
-                                    color = palette.accent,
-                                    fontSize = 26.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    lineHeight = 26.sp,
-                                )
+                                val urgent = firstMinutes <= 3
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (urgent) {
+                                        BreathingDot(palette.accent)
+                                        Spacer(Modifier.width(6.dp))
+                                    }
+                                    AnimatedEtaNumber(
+                                        value = firstMinutes.coerceAtLeast(0),
+                                        color = if (urgent) palette.accent else palette.ink,
+                                        fontSize = if (urgent) 28.sp else 26.sp,
+                                    )
+                                }
                                 Text(
                                     if (firstMinutes <= 0) {
                                         stringResource(R.string.arriving)
                                     } else {
                                         stringResource(R.string.min_unit)
                                     },
-                                    color = palette.sub,
+                                    color = if (firstMinutes <= 0) {
+                                        palette.accent
+                                    } else {
+                                        palette.sub
+                                    },
                                     fontSize = 11.sp,
+                                    fontWeight = if (firstMinutes <= 0) {
+                                        FontWeight.SemiBold
+                                    } else {
+                                        FontWeight.Normal
+                                    },
                                 )
                             } else {
                                 Text(
@@ -274,6 +295,7 @@ fun RouteCard(
                                     color = palette.sub,
                                     fontSize = 12.sp,
                                     maxLines = 2,
+                                    textAlign = TextAlign.End,
                                 )
                             }
                         }
@@ -281,19 +303,20 @@ fun RouteCard(
                             stringResource(R.string.no_eta),
                             color = palette.sub,
                             fontSize = 12.sp,
+                            textAlign = TextAlign.End,
                         )
                     }
                 }
             }
             if (etas.size > 1) {
-                Spacer(Modifier.height(11.dp))
+                Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
                         .background(palette.line),
                 )
-                Spacer(Modifier.height(11.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     etas.take(3).forEachIndexed { index, eta ->
                         val minutes = rememberMinutesUntil(eta.etaMillis)
@@ -308,9 +331,9 @@ fun RouteCard(
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(if (index == 0) palette.accentSoft else palette.bg)
-                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
                         ) {
                             Text(
                                 label,
@@ -368,16 +391,30 @@ fun SearchField(
 @Composable
 fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
     val palette = LocalPalette.current
+    val background by animateColorAsState(
+        targetValue = if (selected) palette.accent else palette.card,
+        animationSpec = tween(durationMillis = 200),
+        label = "chipBackground",
+    )
+    val foreground by animateColorAsState(
+        targetValue = if (selected) {
+            androidx.compose.ui.graphics.Color.White
+        } else {
+            palette.sub
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "chipForeground",
+    )
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(if (selected) palette.accent else palette.card)
-            .clickable { onClick() }
+            .background(background)
+            .pressScaleClickable { onClick() }
             .padding(horizontal = 13.dp, vertical = 7.dp),
     ) {
         Text(
             label,
-            color = if (selected) androidx.compose.ui.graphics.Color.White else palette.sub,
+            color = foreground,
             fontSize = 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
@@ -428,7 +465,7 @@ fun EmptyStateCard(
                     .padding(top = 14.dp)
                     .clip(RoundedCornerShape(999.dp))
                     .background(palette.accent)
-                    .clickable { onAction() }
+                    .pressScaleClickable { onAction() }
                     .padding(horizontal = 18.dp, vertical = 9.dp),
             ) {
                 Text(
@@ -461,11 +498,11 @@ fun LoadingState(text: String) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 48.dp),
+            .padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        CircularProgressIndicator(color = palette.accent)
-        Spacer(Modifier.height(14.dp))
+        SkeletonRouteCards()
+        Spacer(Modifier.height(12.dp))
         Text(text, color = palette.sub, fontSize = 13.sp)
     }
 }

@@ -1146,6 +1146,10 @@ fun RouteDetailScreen(
                         maxLines = 2,
                     )
                 }
+                FavoriteStarButton(
+                    isFavorite = route.key in favorites,
+                    onToggle = { vm.toggleFavorite(route.key) },
+                )
             }
             Spacer(Modifier.height(12.dp))
             HkMap(points = mapPoints, drawLine = true)

@@ -41,13 +41,18 @@
   <!-- title block -->
   <g>
     <rect x="72" y="86" width="76" height="76" rx="20" fill="#F2762E"/>
-    <g stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round">
-      <rect x="90" y="104" width="40" height="34" rx="8"/>
-      <path d="M90 120 L130 120"/>
+    <g transform="translate(72 86) scale(0.7037)">
+      <path d="M41,86 a13,3.5 0 1,0 26,0 a13,3.5 0 1,0 -26,0" fill="#FFFFFF" opacity="0.85"/>
+      <path d="M54,80 C46,70 30,58 30,42 a24,24 0 1,1 48,0 C78,58 62,70 54,80 Z" fill="#FFFFFF"/>
+      <path d="M46,29 h16 a7,7 0 0 1 7,7 v14 a7,7 0 0 1 -7,7 h-16 a7,7 0 0 1 -7,-7 v-14 a7,7 0 0 1 7,-7 z" fill="#F2762E"/>
+      <path d="M48,34 h12 a3,3 0 0 1 3,3 v13 a2,2 0 0 1 -2,2 h-1 v1.5 a1.5,1.5 0 0 1 -3,0 v-1.5 h-6 v1.5 a1.5,1.5 0 0 1 -3,0 v-1.5 h-1 a2,2 0 0 1 -2,-2 v-13 a3,3 0 0 1 3,-3 z" fill="#FFFFFF"/>
+      <path d="M48,37.5 h12 v5 h-12 z" fill="#F2762E"/>
+      <path d="M53.4,37.5 h1.2 v5 h-1.2 z" fill="#FFFFFF"/>
+      <path d="M48.5,47.5 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" fill="#F2762E"/>
+      <path d="M59.5,47.5 m-1.7,0 a1.7,1.7 0 1,0 3.4,0 a1.7,1.7 0 1,0 -3.4,0" fill="#F2762E"/>
+      <path d="M51,46.2 h6 v2.6 h-6 z" fill="#F2762E"/>
     </g>
-    <circle cx="99" cy="146" r="5" fill="#FFFFFF"/>
-    <circle cx="121" cy="146" r="5" fill="#FFFFFF"/>
-    <text x="168" y="146" font-size="72" font-weight="800" fill="#1B1D20">HkBus</text>
+    <text x="168" y="146" font-size="72" font-weight="800" fill="#1B1D20">HKBus</text>
     <text x="74" y="212" font-size="34" font-weight="600" fill="#3A3E44">香港巴士 · 港铁 · 小巴 · 渡轮到站预报</text>
     <text x="74" y="258" font-size="23" fill="#8A9099">打开就能查下一班车还有几分钟</text>
     <g font-size="20" font-weight="600">

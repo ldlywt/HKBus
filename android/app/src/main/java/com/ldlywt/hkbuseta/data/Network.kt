@@ -39,7 +39,7 @@ object Network {
         .writeTimeout(15, TimeUnit.SECONDS)
         .addInterceptor { chain ->
             val request = chain.request().newBuilder()
-                .header("User-Agent", "HkBus-Android/2.0 (com.ldlywt.hkbuseta)")
+                .header("User-Agent", "HKBus-Android/2.0 (com.ldlywt.hkbuseta)")
                 .header("Accept", "application/json, text/plain, */*")
                 .build()
             chain.proceed(request)
