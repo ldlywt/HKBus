@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ldlywt.hkbuseta.R
 import com.ldlywt.hkbuseta.data.DataLanguage
+import com.ldlywt.hkbuseta.data.EtaFormat
 import com.ldlywt.hkbuseta.data.EtaState
 import com.ldlywt.hkbuseta.data.RouteEntry
 import com.ldlywt.hkbuseta.data.destName
@@ -118,6 +119,44 @@ fun etaLabel(minutes: Int?): String = when {
     else -> "$minutes ${stringResource(R.string.min_unit)}"
 }
 
+/** Clock time "HH:mm" in Hong Kong time for exact/mixed ETA formats. */
+fun etaClockLabel(etaMillis: Long?): String {
+    if (etaMillis == null) return ""
+    val time = java.time.LocalDateTime.ofInstant(
+        java.time.Instant.ofEpochMilli(etaMillis),
+        java.time.ZoneId.of("Asia/Hong_Kong"),
+    )
+    return "%02d:%02d".format(time.hour, time.minute)
+}
+
+@Composable
+fun etaLabelFor(
+    etaMillis: Long?,
+    minutes: Int?,
+    format: EtaFormat,
+    annotateScheduled: Boolean = false,
+    remark: String = "",
+): String {
+    val base = when (format) {
+        EtaFormat.DIFF -> etaLabel(minutes)
+        EtaFormat.EXACT ->
+            if (etaMillis == null) etaLabel(minutes) else etaClockLabel(etaMillis)
+        EtaFormat.MIXED ->
+            if (etaMillis == null) {
+                etaLabel(minutes)
+            } else {
+                "${etaLabel(minutes)} · ${etaClockLabel(etaMillis)}"
+            }
+    }
+    return if (annotateScheduled &&
+        (remark.contains("預定") || remark.contains("Scheduled"))
+    ) {
+        "$base *"
+    } else {
+        base
+    }
+}
+
 /**
  * Unified route card from the design mock: soft accent route badge,
  * destination, operator · stop · fare, big ETA minutes on the right,
@@ -130,8 +169,12 @@ fun RouteCard(
     etaState: EtaState?,
     stopName: String?,
     onClick: () -> Unit,
+    etaFormat: EtaFormat = EtaFormat.DIFF,
+    annotateScheduled: Boolean = false,
+    platformMode: Boolean = false,
 ) {
     val palette = LocalPalette.current
+    val fontScale = LocalFontScale.current
     val etas = (etaState as? EtaState.Loaded)?.etas.orEmpty()
     val firstMinutes = rememberMinutesUntil(etas.firstOrNull()?.etaMillis)
 
@@ -164,7 +207,7 @@ fun RouteCard(
                     Text(
                         stringResource(R.string.to_dest, route.destName(lang)),
                         color = palette.ink,
-                        fontSize = 15.sp,
+                        fontSize = (15 * fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -173,6 +216,20 @@ fun RouteCard(
                         add(companyNames(route))
                         if (!stopName.isNullOrBlank()) add(stopName)
                         route.fareFromFirstStop?.let { add("$$it") }
+                    }
+                    if (platformMode) {
+                        val remark = etas.firstOrNull()?.remark(lang).orEmpty()
+                        if (remark.isNotBlank()) {
+                            Text(
+                                remark,
+                                color = palette.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
                     }
                     Text(
                         subParts.joinToString(" · "),
@@ -240,10 +297,14 @@ fun RouteCard(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     etas.take(3).forEachIndexed { index, eta ->
                         val minutes = rememberMinutesUntil(eta.etaMillis)
+                        val formatted = etaLabelFor(
+                            eta.etaMillis, minutes, etaFormat,
+                            annotateScheduled, eta.remark(lang),
+                        )
                         val label = if (index == 0) {
-                            "${stringResource(R.string.next_bus)} ${etaLabel(minutes)}"
+                            "${stringResource(R.string.next_bus)} $formatted"
                         } else {
-                            etaLabel(minutes)
+                            formatted
                         }
                         Box(
                             modifier = Modifier

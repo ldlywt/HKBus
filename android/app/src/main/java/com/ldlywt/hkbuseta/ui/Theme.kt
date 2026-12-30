@@ -52,10 +52,14 @@ val LocalPalette = staticCompositionLocalOf<Palette> {
     error("Palette not provided")
 }
 
+/** Font scale from the font-size setting (web fontSize, base 14sp). */
+val LocalFontScale = staticCompositionLocalOf { 1f }
+
 @Composable
 fun HkBusEtaTheme(
     accentIndex: Int,
     darkMode: DarkMode,
+    fontSize: Int = 14,
     content: @Composable () -> Unit,
 ) {
     val dark = when (darkMode) {
@@ -120,7 +124,10 @@ fun HkBusEtaTheme(
         }
     }
     // No custom fontFamily: the system default font is used everywhere.
-    CompositionLocalProvider(LocalPalette provides palette) {
+    CompositionLocalProvider(
+        LocalPalette provides palette,
+        LocalFontScale provides (fontSize / 14f).coerceIn(0.8f, 1.5f),
+    ) {
         MaterialTheme(colorScheme = scheme, content = content)
     }
 }

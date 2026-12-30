@@ -1,38 +1,42 @@
 package com.ldlywt.hkbuseta.data
 
 import android.content.Context
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.abs
 
 /**
- * Data layer. Data sources (same as upstream hk-bus-eta):
- *
+ * Data layer on Retrofit + OkHttp + Kotlinx Serialization + Coroutines.
+ * Same sources as the web version (hk-bus-eta npm package):
  *
  * Route/stop/fare database (HK Bus Crawling):
- *   https://data.hkbus.app/routeFareList.min.json
- *   fallback https://hkbus.github.io/hk-bus-crawling/routeFareList.min.json
- *   (+ routeFareList.md5 for change detection)
+ *   https://data.hkbus.app/routeFareList.min.json (+ .md5, mirror fallback)
  *
- * Live ETA per operator:
- *   KMB        https://data.etabus.gov.hk/v1/transport/kmb/eta/{stopId}/{route}/{serviceType}
- *   Citybus    https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/{stopId}/{route}
- *   NLB        https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&routeId=&stopId=&language=
- *   GMB        https://data.etagmb.gov.hk/eta/route-stop/{gtfsId}/{stopId}
- *   MTR        https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line=&sta=
- *   Light Rail https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule?station_id=&with_special=1
- *   MTR Bus    POST https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule
- *   Ferries (sunferry/hkkf/fortuneferry) have no live integration here and
- *   report [EtaState.NoData] instead of invented times.
+ * Live ETA per operator: KMB, Citybus, NLB, GMB, MTR, Light Rail,
+ * MTR Bus, Sun Ferry, Hong Kong & Kowloon Ferry; Fortune Ferry has no
+ * working live API upstream, so its ETAs come from the timetable (freq)
+ * in the route database, exactly like hk-bus-eta.
  *
- * Networking is HttpURLConnection and JSON is org.json: both built into
- * Android, so no extra dependencies.
+ * Extras: HKO weather warnings, app notices (notice.hkbus.app),
+ * special traffic news (TD XML), address search (map.gov.hk).
  */
 class Repository(context: Context) {
 
@@ -46,39 +50,55 @@ class Repository(context: Context) {
         val mergedStops: List<MergedStop>,
         /** (company, companyStopId) -> routes serving it, with stop index. */
         val routesByCompanyStop: Map<Pair<String, String>, List<Pair<RouteEntry, Int>>>,
-    )
+        /** Public holiday dates "yyyyMMdd" from the DB. */
+        val holidays: List<String>,
+        /** serviceDayId -> 7 flags ("1"/"0"), index 0 = Sunday/holiday. */
+        val serviceDayMap: Map<String, List<String>>,
+    ) {
+        fun isHoliday(date: LocalDate = LocalDate.now(HK_ZONE)): Boolean =
+            date.dayOfWeek.value == 7 ||
+                holidays.contains(date.format(HOLIDAY_FORMAT))
+
+        /** Whether a route runs today per its freq service days. */
+        fun runsToday(route: RouteEntry, date: LocalDate = LocalDate.now(HK_ZONE)): Boolean {
+            val freq = route.freq ?: return true
+            if (freq.isEmpty()) return true
+            val dayIndex = if (isHoliday(date)) 0 else date.dayOfWeek.value % 7
+            return freq.keys.any { serviceDayMap[it]?.getOrNull(dayIndex) == "1" }
+        }
+    }
 
     /**
-     * Load DB from cache when unchanged, otherwise download. Blocking: call
-     * on IO. Downloaded data is parsed before it replaces the cache, and
-     * cache writes are atomic (temp file + rename), so a truncated download
-     * or a killed process can never leave a corrupt cache that fails every
-     * launch until the upstream md5 changes. A corrupt cache falls back to
-     * re-downloading instead of failing.
+     * Load DB from cache when unchanged, otherwise download. Downloaded
+     * data is parsed before it replaces the cache, and cache writes are
+     * atomic (temp file + rename), so a truncated download or a killed
+     * process can never leave a corrupt cache. A corrupt cache falls back
+     * to re-downloading instead of failing.
      */
-    fun loadDatabase(forceRefresh: Boolean = false): Database {
-        val remoteMd5 = if (forceRefresh) null else fetchMd5()
-        val cachedMd5 = if (md5File.exists()) md5File.readText().trim() else null
-        val cacheUsable = cacheFile.exists() && cacheFile.length() > 0
-        if (cacheUsable && !forceRefresh && remoteMd5 != null && remoteMd5 == cachedMd5) {
-            runCatching { return parseDatabase(cacheFile.readText()) }
-            // Corrupt cache: fall through and re-download.
-        }
-        val downloaded = downloadDb()
-        if (downloaded != null) {
-            val parsed = runCatching { parseDatabase(downloaded) }.getOrNull()
-            if (parsed != null) {
-                writeAtomically(cacheFile, downloaded)
-                (remoteMd5 ?: fetchMd5())?.let { writeAtomically(md5File, it) }
-                return parsed
+    suspend fun loadDatabase(forceRefresh: Boolean = false): Database =
+        withContext(Dispatchers.IO) {
+            val remoteMd5 = if (forceRefresh) null else fetchMd5()
+            val cachedMd5 = if (md5File.exists()) md5File.readText().trim() else null
+            val cacheUsable = cacheFile.exists() && cacheFile.length() > 0
+            if (cacheUsable && !forceRefresh && remoteMd5 != null && remoteMd5 == cachedMd5) {
+                runCatching { return@withContext parseDatabase(cacheFile.readText()) }
+                // Corrupt cache: fall through and re-download.
             }
-            // Invalid download: keep serving the old cache if there is one.
+            val downloaded = downloadDb()
+            if (downloaded != null) {
+                val parsed = runCatching { parseDatabase(downloaded) }.getOrNull()
+                if (parsed != null) {
+                    writeAtomically(cacheFile, downloaded)
+                    (remoteMd5 ?: fetchMd5())?.let { writeAtomically(md5File, it) }
+                    return@withContext parsed
+                }
+                // Invalid download: keep serving the old cache if there is one.
+            }
+            if (cacheUsable) {
+                runCatching { return@withContext parseDatabase(cacheFile.readText()) }
+            }
+            throw IllegalStateException("Route database download failed and no usable cache exists")
         }
-        if (cacheUsable) {
-            runCatching { return parseDatabase(cacheFile.readText()) }
-        }
-        throw IllegalStateException("Route database download failed and no usable cache exists")
-    }
 
     private fun writeAtomically(target: File, text: String) {
         val tmp = File(target.parentFile, target.name + ".tmp")
@@ -94,85 +114,94 @@ class Repository(context: Context) {
         }
     }
 
-    private fun fetchMd5(): String? =
-        httpGetText("https://data.hkbus.app/routeFareList.md5")?.trim()
-            ?: httpGetText("https://hkbus.github.io/hk-bus-crawling/routeFareList.md5")?.trim()
+    private suspend fun fetchMd5(): String? =
+        runCatching { Network.hkbus.routeFareListMd5().string().trim() }.getOrNull()
+            ?: runCatching {
+                Network.generic.getText(
+                    "https://hkbus.github.io/hk-bus-crawling/routeFareList.md5",
+                ).string().trim()
+            }.getOrNull()
 
-    private fun downloadDb(): String? =
-        httpGetText("https://data.hkbus.app/routeFareList.min.json")
-            ?: httpGetText("https://hkbus.github.io/hk-bus-crawling/routeFareList.min.json")
+    private suspend fun downloadDb(): String? =
+        runCatching { Network.hkbus.routeFareList().string() }.getOrNull()
+            ?: runCatching {
+                Network.generic.getText(
+                    "https://hkbus.github.io/hk-bus-crawling/routeFareList.min.json",
+                ).string()
+            }.getOrNull()
 
     private fun parseDatabase(jsonText: String): Database {
-        val root = JSONObject(jsonText)
+        val root = Network.json.parseToJsonElement(jsonText).jsonObject
 
         val stopById = HashMap<String, StopEntry>()
-        val stopList = root.optJSONObject("stopList") ?: JSONObject()
-        for (id in stopList.keys()) {
-            val o = stopList.optJSONObject(id) ?: continue
-            val loc = o.optJSONObject("location")
-            val name = o.optJSONObject("name")
+        val stopList = root["stopList"]?.jsonObject ?: JsonObject(emptyMap())
+        for ((id, value) in stopList) {
+            val o = value as? JsonObject ?: continue
+            val loc = o["location"] as? JsonObject
+            val name = o["name"] as? JsonObject
             stopById[id] = StopEntry(
                 id = id,
-                lat = loc?.optDouble("lat", 0.0) ?: 0.0,
-                lng = loc?.optDouble("lng", 0.0) ?: 0.0,
-                nameZh = name?.str("zh") ?: "",
-                nameEn = name?.str("en") ?: "",
+                lat = loc?.get("lat")?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                lng = loc?.get("lng")?.jsonPrimitive?.doubleOrNull ?: 0.0,
+                nameZh = name.str("zh"),
+                nameEn = name.str("en"),
             )
         }
 
         val routes = ArrayList<RouteEntry>()
-        val routeList = root.optJSONObject("routeList") ?: JSONObject()
-        for (key in routeList.keys()) {
-            val o = routeList.optJSONObject(key) ?: continue
-            val co = o.optJSONArray("co").toStringList()
-            val stopsObj = o.optJSONObject("stops")
+        val routeList = root["routeList"]?.jsonObject ?: JsonObject(emptyMap())
+        for ((key, value) in routeList) {
+            val o = value as? JsonObject ?: continue
+            val co = o["co"].toStringList()
             val stops = HashMap<String, List<String>>()
-            if (stopsObj != null) {
-                for (c in stopsObj.keys()) {
-                    stops[c] = stopsObj.optJSONArray(c).toStringList()
-                }
+            (o["stops"] as? JsonObject)?.forEach { (c, arr) ->
+                stops[c] = arr.toStringList()
             }
-            val boundObj = o.optJSONObject("bound")
             val bound = HashMap<String, String>()
-            if (boundObj != null) {
-                for (c in boundObj.keys()) bound[c] = boundObj.str(c)
+            (o["bound"] as? JsonObject)?.forEach { (c, b) ->
+                bound[c] = (b as? JsonPrimitive)?.contentOrNull ?: ""
+            }
+            val freq = (o["freq"] as? JsonObject)?.mapValues { (_, dayFreq) ->
+                (dayFreq as? JsonObject)?.mapValues { (_, range) ->
+                    (range as? JsonArray)?.toStringList()
+                } ?: emptyMap()
             }
             routes += RouteEntry(
                 key = key,
                 route = o.str("route"),
                 co = co,
-                origZh = o.optJSONObject("orig")?.str("zh") ?: "",
-                origEn = o.optJSONObject("orig")?.str("en") ?: "",
-                destZh = o.optJSONObject("dest")?.str("zh") ?: "",
-                destEn = o.optJSONObject("dest")?.str("en") ?: "",
-                fares = o.optJSONArray("fares")?.toStringList(),
-                serviceType = o.str("serviceType", "1"),
+                origZh = (o["orig"] as? JsonObject).str("zh"),
+                origEn = (o["orig"] as? JsonObject).str("en"),
+                destZh = (o["dest"] as? JsonObject).str("zh"),
+                destEn = (o["dest"] as? JsonObject).str("en"),
+                fares = (o["fares"] as? JsonArray)?.toStringList(),
+                serviceType = o.str("serviceType").ifBlank { "1" },
                 stops = stops,
                 bound = bound,
                 gtfsId = o.strOrNull("gtfsId"),
                 nlbId = o.strOrNull("nlbId"),
                 journeyTime = o.strOrNull("jt"),
-                destZhHans = ZhHans.toSimplified(
-                    o.optJSONObject("dest")?.str("zh") ?: "",
-                ),
-                origZhHans = ZhHans.toSimplified(
-                    o.optJSONObject("orig")?.str("zh") ?: "",
-                ),
-                destEnLower = (o.optJSONObject("dest")?.str("en") ?: "").lowercase(),
-                origEnLower = (o.optJSONObject("orig")?.str("en") ?: "").lowercase(),
+                faresHoliday = (o["faresHoliday"] as? JsonArray)?.toStringList(),
+                freq = freq,
+                destZhHans = ZhHans.toSimplified((o["dest"] as? JsonObject).str("zh")),
+                origZhHans = ZhHans.toSimplified((o["orig"] as? JsonObject).str("zh")),
+                destEnLower = (o["dest"] as? JsonObject).str("en").lowercase(),
+                origEnLower = (o["orig"] as? JsonObject).str("en").lowercase(),
             )
         }
 
         val mergedStops = ArrayList<MergedStop>()
-        val stopMap = root.optJSONObject("stopMap") ?: JSONObject()
-        for (id in stopMap.keys()) {
+        val stopMap = root["stopMap"]?.jsonObject ?: JsonObject(emptyMap())
+        for ((id, value) in stopMap) {
             val base = stopById[id] ?: continue
-            val tuples = stopMap.optJSONArray(id) ?: continue
+            val tuples = value as? JsonArray ?: continue
             val companyStops = ArrayList<Pair<String, String>>()
-            for (i in 0 until tuples.length()) {
-                val pair = tuples.optJSONArray(i) ?: continue
-                if (pair.length() >= 2) {
-                    companyStops += pair.str(0) to pair.str(1)
+            for (tuple in tuples) {
+                val pair = tuple as? JsonArray ?: continue
+                if (pair.size >= 2) {
+                    val c = (pair[0] as? JsonPrimitive)?.contentOrNull ?: continue
+                    val sid = (pair[1] as? JsonPrimitive)?.contentOrNull ?: continue
+                    companyStops += c to sid
                 }
             }
             if (companyStops.isNotEmpty()) {
@@ -189,14 +218,20 @@ class Repository(context: Context) {
             }
         }
 
-        val routesByCompanyStop = HashMap<Pair<String, String>, MutableList<Pair<RouteEntry, Int>>>()
+        val routesByCompanyStop =
+            HashMap<Pair<String, String>, MutableList<Pair<RouteEntry, Int>>>()
         for (route in routes) {
             for ((co, stopIds) in route.stops) {
                 stopIds.forEachIndexed { index, stopId ->
-                    routesByCompanyStop.getOrPut(co to stopId) { ArrayList() } += route to index
+                    routesByCompanyStop.getOrPut(co to stopId) { ArrayList() } +=
+                        route to index
                 }
             }
         }
+
+        val holidays = root["holidays"].toStringList()
+        val serviceDayMap = (root["serviceDayMap"] as? JsonObject)
+            ?.mapValues { (_, v) -> v.toStringList() } ?: emptyMap()
 
         return Database(
             routes = routes,
@@ -204,6 +239,8 @@ class Repository(context: Context) {
             stopById = stopById,
             mergedStops = mergedStops,
             routesByCompanyStop = routesByCompanyStop,
+            holidays = holidays,
+            serviceDayMap = serviceDayMap,
         )
     }
 
@@ -211,9 +248,9 @@ class Repository(context: Context) {
 
     /**
      * Live ETA for [route] at stop index [seq] (0-based, in the primary
-     * company's stop list unless [co] is given). Blocking: call on IO.
+     * company's stop list unless [co] is given).
      */
-    fun fetchEtas(
+    suspend fun fetchEtas(
         db: Database,
         route: RouteEntry,
         seq: Int,
@@ -230,7 +267,10 @@ class Repository(context: Context) {
                 "mtr" -> etaMtr(db, route, stopId)
                 "lightRail" -> etaLightRail(route, stopId)
                 "lrtfeeder" -> etaLrtFeeder(route, stopId, language)
-                else -> return EtaState.NoData // ferries etc.: no live integration
+                "sunferry" -> etaSunFerry(db, route, seq)
+                "hkkf" -> etaHkkf(db, route, seq)
+                "fortuneferry" -> etaFortuneFerry(db, route, seq)
+                else -> return EtaState.NoData
             }
             val sorted = etas.sortedWith(compareBy(nullsLast()) { it.etaMillis })
             val cutoff = System.currentTimeMillis() - 90_000L
@@ -238,25 +278,23 @@ class Repository(context: Context) {
             val result = if (upcoming.isNotEmpty()) upcoming else sorted
             if (result.isEmpty()) EtaState.NoData else EtaState.Loaded(result)
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             EtaState.Failed(e.message ?: "ETA request failed")
         }
     }
 
-    private fun etaKmb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
-        val url = "https://data.etabus.gov.hk/v1/transport/kmb/eta/" +
-            "${enc(stopId)}/${enc(route.route)}/${enc(route.serviceType)}"
-        val data = httpGetJson(url)?.optJSONArray("data") ?: return emptyList()
+    private suspend fun etaKmb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
+        val data = Network.kmb.eta(stopId, route.route, route.serviceType).data
         val bound = route.bound["kmb"] ?: ""
-        val rows = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-            .filter { it.str("dir") == bound }
-            .sortedBy { kotlin.math.abs(it.optInt("seq", -1) - seq) }
+        val rows = data.filter { it.dir == bound }
+            .sortedBy { abs(it.seq - seq) }
         if (rows.isEmpty()) return emptyList()
-        val nearestSeq = rows.first().optInt("seq", -1)
-        return rows.filter { it.optInt("seq", -1) == nearestSeq }
+        val nearestSeq = rows.first().seq
+        return rows.filter { it.seq == nearestSeq }
             .filter {
                 route.co.size > 1 ||
-                    route.serviceType != it.str("service_type") ||
-                    it.optInt("seq", -1) == seq + 1
+                    route.serviceType != it.serviceType ||
+                    it.seq == seq + 1
             }
             .filter {
                 // Circular route: at the terminus (first == last stop) only
@@ -264,65 +302,66 @@ class Repository(context: Context) {
                 val stops = route.stops["kmb"].orEmpty()
                 stops.firstOrNull() != stops.lastOrNull() ||
                     stopId != stops.firstOrNull() ||
-                    it.optInt("seq", -1) == seq + 1
+                    it.seq == seq + 1
             }
             .map {
                 EtaEntry(
-                    etaMillis = parseIso(it.strOrNull("eta")),
-                    remarkZh = it.str("rmk_tc"),
-                    remarkEn = it.str("rmk_en"),
-                    destZh = it.str("dest_tc"),
-                    destEn = it.str("dest_en"),
+                    etaMillis = parseIso(it.eta),
+                    remarkZh = it.remarkTc,
+                    remarkEn = it.remarkEn,
+                    destZh = it.destTc,
+                    destEn = it.destEn,
                     co = "kmb",
                 )
             }
     }
 
-    private fun etaCtb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
-        val url = "https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/" +
-            "${enc(stopId)}/${enc(route.route)}"
-        val data = httpGetJson(url)?.optJSONArray("data") ?: return emptyList()
+    private suspend fun etaCtb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
+        val data = Network.dataGov.citybusEta(stopId, route.route).data
         val bound = route.bound["ctb"] ?: ""
-        val rows = (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-            .filter { bound.contains(it.str("dir")) }
-            .sortedBy { kotlin.math.abs(it.optInt("seq", -1) - seq) }
+        val rows = data.filter { bound.contains(it.dir) }
+            .sortedBy { abs(it.seq - seq) }
         if (rows.isEmpty()) return emptyList()
-        val nearestSeq = rows.first().optInt("seq", -1)
-        return rows.filter { it.optInt("seq", -1) == nearestSeq }.map {
+        val nearestSeq = rows.first().seq
+        return rows.filter { it.seq == nearestSeq }.map {
             EtaEntry(
-                etaMillis = parseIso(it.strOrNull("eta")),
-                remarkZh = it.str("rmk_tc"),
-                remarkEn = it.str("rmk_en"),
-                destZh = it.str("dest_tc"),
-                destEn = it.str("dest_en"),
+                etaMillis = parseIso(it.eta),
+                remarkZh = it.remarkTc,
+                remarkEn = it.remarkEn,
+                destZh = it.destTc,
+                destEn = it.destEn,
                 co = "ctb",
             )
         }
     }
 
-    private fun etaNlb(route: RouteEntry, stopId: String, language: DataLanguage): List<EtaEntry> {
+    private suspend fun etaNlb(
+        route: RouteEntry,
+        stopId: String,
+        language: DataLanguage,
+    ): List<EtaEntry> {
         val nlbId = route.nlbId ?: return emptyList()
         val lang = if (language == DataLanguage.ENGLISH) "en" else "zh"
-        val url = "https://rt.data.gov.hk/v2/transport/nlb/stop.php" +
-            "?action=estimatedArrivals&routeId=${enc(nlbId)}&stopId=${enc(stopId)}&language=$lang"
-        val root = httpGetJson(url) ?: return emptyList()
-        val arrivals = root.optJSONArray("estimatedArrivals") ?: JSONArray()
+        val root = Network.dataGov.nlbEta(
+            routeId = nlbId,
+            stopId = stopId,
+            language = lang,
+        )
         val out = ArrayList<EtaEntry>()
-        for (i in 0 until arrivals.length()) {
-            val e = arrivals.optJSONObject(i) ?: continue
-            val time = e.strOrNull("estimatedArrivalTime") ?: continue
-            val scheduled = e.str("departed") != "1" || e.str("noGPS") == "1"
+        for (e in root.estimatedArrivals) {
+            val time = e.estimatedArrivalTime ?: continue
+            val scheduled = e.departed != "1" || e.noGPS == "1"
             out += EtaEntry(
                 etaMillis = parseIso(time.replace(" ", "T") + ".000+08:00"),
                 remarkZh = if (scheduled) "預定班次" else "",
                 remarkEn = if (scheduled) "Scheduled" else "",
-                destZh = if (lang == "zh") e.str("routeVariantName") else "",
-                destEn = if (lang == "en") e.str("routeVariantName") else "",
+                destZh = if (lang == "zh") e.routeVariantName else "",
+                destEn = if (lang == "en") e.routeVariantName else "",
                 co = "nlb",
             )
         }
         if (out.isEmpty()) {
-            root.strOrNull("message")?.let { msg ->
+            root.message?.takeIf { it.isNotBlank() }?.let { msg ->
                 out += EtaEntry(
                     null,
                     if (lang == "zh") msg else "",
@@ -334,26 +373,22 @@ class Repository(context: Context) {
         return out
     }
 
-    private fun etaGmb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
+    private suspend fun etaGmb(route: RouteEntry, stopId: String, seq: Int): List<EtaEntry> {
         val gtfsId = route.gtfsId ?: return emptyList()
-        val url = "https://data.etagmb.gov.hk/eta/route-stop/${enc(gtfsId)}/${enc(stopId)}"
-        val data = httpGetJson(url)?.optJSONArray("data") ?: return emptyList()
+        val data = Network.gmb.eta(gtfsId, stopId).data
         val bound = route.bound["gmb"] ?: ""
         val out = ArrayList<EtaEntry>()
-        for (i in 0 until data.length()) {
-            val row = data.optJSONObject(i) ?: continue
-            val routeSeq = row.optInt("route_seq", -1)
-            val boundMatches = (bound == "O" && routeSeq == 1) || (bound == "I" && routeSeq == 2)
+        for (row in data) {
+            val boundMatches =
+                (bound == "O" && row.routeSeq == 1) || (bound == "I" && row.routeSeq == 2)
             if (!boundMatches) continue
-            if (row.optInt("stop_seq", -1) != seq + 1) continue
-            if (row.optBoolean("enabled", false)) {
-                val etaArr = row.optJSONArray("eta") ?: continue
-                for (j in 0 until etaArr.length()) {
-                    val e = etaArr.optJSONObject(j) ?: continue
+            if (row.stopSeq != seq + 1) continue
+            if (row.enabled) {
+                for (e in row.eta) {
                     out += EtaEntry(
-                        etaMillis = parseIso(e.strOrNull("timestamp")),
-                        remarkZh = e.str("remarks_tc"),
-                        remarkEn = e.str("remarks_en"),
+                        etaMillis = parseIso(e.timestamp),
+                        remarkZh = e.remarksTc,
+                        remarkEn = e.remarksEn,
                         destZh = "",
                         destEn = "",
                         co = "gmb",
@@ -362,8 +397,8 @@ class Repository(context: Context) {
             } else {
                 out += EtaEntry(
                     etaMillis = null,
-                    remarkZh = row.str("description_tc"),
-                    remarkEn = row.str("description_en"),
+                    remarkZh = row.descriptionTc,
+                    remarkEn = row.descriptionEn,
                     destZh = "",
                     destEn = "",
                     co = "gmb",
@@ -373,72 +408,73 @@ class Repository(context: Context) {
         return out
     }
 
-    private fun etaMtr(db: Database, route: RouteEntry, stopId: String): List<EtaEntry> {
-        val url = "https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php" +
-            "?line=${enc(route.route)}&sta=${enc(stopId)}"
-        val root = httpGetJson(url)
-            ?: httpGetJson("https://mtr.hkbus.app/?line=${enc(route.route)}&sta=${enc(stopId)}")
-            ?: return emptyList()
-        if (root.optInt("status", 1) == 0) {
-            val msg = root.strOrNull("message")
+    private suspend fun etaMtr(
+        db: Database,
+        route: RouteEntry,
+        stopId: String,
+    ): List<EtaEntry> {
+        val root = runCatching {
+            Network.dataGov.mtrSchedule(route.route, stopId)
+        }.getOrNull() ?: runCatching {
+            val text = Network.generic.getText(
+                "https://mtr.hkbus.app/?line=${route.route}&sta=$stopId",
+            ).string()
+            Network.json.decodeFromString<MtrScheduleResponse>(text)
+        }.getOrNull() ?: return emptyList()
+        if (root.status == 0) {
+            val msg = root.message
                 ?.replace("Please click here for more information.", "")?.trim()
             return if (msg.isNullOrBlank()) emptyList()
             else listOf(EtaEntry(null, msg, msg, "", "", "mtr"))
         }
         val bound = route.bound["mtr"] ?: ""
         val direction = if (bound.endsWith("UT")) "UP" else "DOWN"
-        val arr = root.optJSONObject("data")
-            ?.optJSONObject("${route.route}-$stopId")
-            ?.optJSONArray(direction) ?: return emptyList()
-        val out = ArrayList<EtaEntry>()
-        for (i in 0 until arr.length()) {
-            val e = arr.optJSONObject(i) ?: continue
-            val destStop = db.stopById[e.str("dest")]
-            out += EtaEntry(
-                etaMillis = parseIso(e.str("time").replace(" ", "T") + "+08:00"),
-                remarkZh = "${e.str("plat")}號月台",
-                remarkEn = "Platform ${e.str("plat")}",
+        val arrElement = (root.data as? JsonObject)
+            ?.get("${route.route}-$stopId") as? JsonObject
+        val trains = arrElement?.get(direction)?.let {
+            runCatching {
+                Network.json.decodeFromJsonElement<List<MtrTrainDto>>(it)
+            }.getOrNull()
+        } ?: return emptyList()
+        return trains.map { e ->
+            val destStop = db.stopById[e.dest]
+            EtaEntry(
+                etaMillis = parseIso(e.time.replace(" ", "T") + "+08:00"),
+                remarkZh = "${e.plat}號月台",
+                remarkEn = "Platform ${e.plat}",
                 destZh = destStop?.nameZh ?: "",
                 destEn = destStop?.nameEn ?: "",
                 co = "mtr",
             )
         }
-        return out
     }
 
-    private fun etaLightRail(route: RouteEntry, stopId: String): List<EtaEntry> {
+    private suspend fun etaLightRail(route: RouteEntry, stopId: String): List<EtaEntry> {
         val stationId = stopId.drop(2)
-        val url = "https://rt.data.gov.hk/v1/transport/mtr/lrt/getSchedule" +
-            "?station_id=${enc(stationId)}&with_special=1"
-        val platforms = httpGetJson(url)?.optJSONArray("platform_list") ?: return emptyList()
+        val platforms = Network.dataGov.lightRailSchedule(stationId).platformList
         val out = ArrayList<EtaEntry>()
-        var allEnded = platforms.length() > 0
-        for (i in 0 until platforms.length()) {
-            val platform = platforms.optJSONObject(i) ?: continue
-            if (!platform.optBoolean("end_service_status", false)) allEnded = false
-            val routeList = platform.optJSONArray("route_list") ?: continue
-            for (j in 0 until routeList.length()) {
-                val e = routeList.optJSONObject(j) ?: continue
-                val matchesRoute = route.route == e.str("route_no") ||
-                    route.route == e.str("additionalInfo1")
-                val matchesDest = e.str("dest_ch") == route.destZh ||
-                    e.str("dest_en").contains("Circular")
-                if (!matchesRoute || !matchesDest || e.optInt("stop", 0) != 0) continue
+        var allEnded = platforms.isNotEmpty()
+        for (platform in platforms) {
+            if (!platform.endServiceStatus) allEnded = false
+            for (e in platform.routeList) {
+                val matchesRoute = route.route == e.routeNo ||
+                    route.route == e.additionalInfo1
+                val matchesDest = e.destCh == route.destZh ||
+                    e.destEn.contains("Circular")
+                if (!matchesRoute || !matchesDest || e.stop != 0) continue
                 // time_en looks like "8 mins", "Arriving", "Departing" or "-".
-                val waitMin = e.str("time_en").takeWhile { it.isDigit() }
-                    .toIntOrNull() ?: 0
-                val trainLength = e.optInt("train_length", 0)
-                val carsZh = if (trainLength > 0) " - " + "▭".repeat(trainLength) else ""
-                val extraZh = e.str("routeRemarkChi2")
-                val extraEn = e.str("routeRemarkEng2")
+                val waitMin = e.timeEn.takeWhile { it.isDigit() }.toIntOrNull() ?: 0
+                val carsZh = if (e.trainLength > 0) {
+                    " - " + "▭".repeat(e.trainLength)
+                } else ""
                 out += EtaEntry(
                     etaMillis = System.currentTimeMillis() + waitMin * 60_000L,
-                    remarkZh = "${platform.str("platform_id")}號月台$carsZh" +
-                        if (extraZh.isNotBlank()) " - $extraZh" else "",
-                    remarkEn = "Platform ${platform.str("platform_id")}$carsZh" +
-                        if (extraEn.isNotBlank()) " - $extraEn" else "",
-                    destZh = e.str("dest_ch"),
-                    destEn = e.str("dest_en"),
+                    remarkZh = "${platform.platformId}號月台$carsZh" +
+                        if (e.routeRemarkChi2.isNotBlank()) " - ${e.routeRemarkChi2}" else "",
+                    remarkEn = "Platform ${platform.platformId}$carsZh" +
+                        if (e.routeRemarkEng2.isNotBlank()) " - ${e.routeRemarkEng2}" else "",
+                    destZh = e.destCh,
+                    destEn = e.destEn,
                     co = "lightRail",
                 )
             }
@@ -454,31 +490,27 @@ class Repository(context: Context) {
         return out
     }
 
-    private fun etaLrtFeeder(route: RouteEntry, stopId: String, language: DataLanguage): List<EtaEntry> {
+    private suspend fun etaLrtFeeder(
+        route: RouteEntry,
+        stopId: String,
+        language: DataLanguage,
+    ): List<EtaEntry> {
         val lang = if (language == DataLanguage.ENGLISH) "en" else "zh"
-        val body = JSONObject()
-            .put("language", lang)
-            .put("routeName", route.route)
-            .toString()
-        val root = httpPostJson("https://rt.data.gov.hk/v1/transport/mtr/bus/getSchedule", body)
-            ?: return emptyList()
-        val busStops = root.optJSONArray("busStop") ?: JSONArray()
+        val root = Network.dataGov.mtrBusSchedule(
+            MtrBusRequest(language = lang, routeName = route.route),
+        )
         val out = ArrayList<EtaEntry>()
-        for (i in 0 until busStops.length()) {
-            val stop = busStops.optJSONObject(i) ?: continue
-            if (stop.str("busStopId") != stopId) continue
-            val buses = stop.optJSONArray("bus") ?: continue
-            for (j in 0 until buses.length()) {
-                val bus = buses.optJSONObject(j) ?: continue
-                val arrival = bus.str("arrivalTimeInSecond")
-                val seconds = (if (arrival == "108000") {
-                    bus.str("departureTimeInSecond")
-                } else arrival).toLongOrNull() ?: continue
-                // busStopRemark/busRemark come back in the requested
-                // language; only the scheduled fallback is ours to localise.
-                val apiRemark = stop.str("busStopRemark")
-                    .ifBlank { bus.str("busRemark") }
-                val scheduled = bus.str("isScheduled") == "1"
+        for (stop in root.busStop) {
+            if (stop.busStopId != stopId) continue
+            for (bus in stop.bus) {
+                val seconds = (if (bus.arrivalTimeInSecond == "108000") {
+                    bus.departureTimeInSecond
+                } else {
+                    bus.arrivalTimeInSecond
+                }).toLongOrNull() ?: continue
+                val apiRemark = stop.busStopRemark?.takeIf { it.isNotBlank() }
+                    ?: bus.busRemark?.takeIf { it.isNotBlank() } ?: ""
+                val scheduled = bus.isScheduled == "1"
                 out += EtaEntry(
                     etaMillis = System.currentTimeMillis() + seconds * 1000L,
                     remarkZh = apiRemark.ifBlank { if (scheduled) "預定班次" else "" },
@@ -489,8 +521,8 @@ class Repository(context: Context) {
                 )
             }
         }
-        if (busStops.length() == 0) {
-            root.strOrNull("routeStatusRemarkTitle")?.let { msg ->
+        if (root.busStop.isEmpty()) {
+            root.routeStatusRemarkTitle?.takeIf { it.isNotBlank() }?.let { msg ->
                 out += EtaEntry(
                     null,
                     if (lang == "zh") msg else "",
@@ -502,43 +534,331 @@ class Repository(context: Context) {
         return out
     }
 
-    // ------------------------------------------------------------------ http
+    // ------------------------------------------------------------- ferries
 
-    private fun httpGetText(url: String): String? = try {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            setRequestProperty("User-Agent", "HkBusEta-Android/1.0 (com.ldlywt.hkbuseta)")
-        }
-        if (conn.responseCode !in 200..299) null
-        else conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-    } catch (e: Exception) {
-        null
-    }
-
-    private fun httpGetJson(url: String): JSONObject? =
-        httpGetText(url)?.let { runCatching { JSONObject(it) }.getOrNull() }
-
-    private fun httpPostJson(url: String, body: String): JSONObject? = try {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("User-Agent", "HkBusEta-Android/1.0 (com.ldlywt.hkbuseta)")
-        }
-        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        if (conn.responseCode !in 200..299) null
-        else JSONObject(
-            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() },
+    /**
+     * Sun Ferry: live API gives departures/arrivals; at the origin pier
+     * (seq 0) show upcoming departures plus timetable departures after
+     * them, at the destination (seq 1) show vessel ETAs. Mirrors
+     * hk-bus-eta sunferry.ts.
+     */
+    private suspend fun etaSunFerry(
+        db: Database,
+        route: RouteEntry,
+        seq: Int,
+    ): List<EtaEntry> {
+        if (seq > 1) return emptyList()
+        val response = runCatching { Network.sunFerry.eta(route.route) }.getOrNull()
+        val generated = parseIso(response?.generatedTimestamp)
+            ?: System.currentTimeMillis()
+        data class ApiEta(
+            val departMillis: Long?,
+            val etaMillis: Long?,
+            val remarkZh: String,
+            val remarkEn: String,
+            val destZh: String,
+            val destEn: String,
         )
-    } catch (e: Exception) {
-        null
+        val apiEtas = response?.data.orEmpty().map { d ->
+            val destZh = ferryDest(d.routeTc)
+            val destEn = ferryDest(d.routeEn)
+            ApiEta(
+                departMillis = guessTimeMillis(d.departTime, generated),
+                etaMillis = d.eta?.let { guessTimeMillis(it, generated) },
+                remarkZh = d.remarkTc ?: "",
+                remarkEn = d.remarkEn ?: "",
+                destZh = destZh,
+                destEn = destEn,
+            )
+        }
+        val now = System.currentTimeMillis()
+        return if (seq == 0) {
+            val greatestDepart = apiEtas.mapNotNull { it.departMillis }.maxOrNull()
+            val live = apiEtas
+                .filter { (it.departMillis ?: 0) >= now - 60_000 && it.etaMillis == null }
+                .map {
+                    EtaEntry(
+                        etaMillis = it.departMillis,
+                        remarkZh = listOf(it.remarkZh, "預定班次")
+                            .filter { s -> s.isNotBlank() }.joinToString("；"),
+                        remarkEn = listOf(it.remarkEn, "Scheduled")
+                            .filter { s -> s.isNotBlank() }.joinToString("; "),
+                        destZh = it.destZh,
+                        destEn = it.destEn,
+                        co = "sunferry",
+                    )
+                }
+            val timetableFrom = maxOf(now, (greatestDepart ?: now) + 60_000)
+            val timetable = upcomingTimetable(db, route, timetableFrom)
+                .filter { it - now < 180 * 60_000L }
+                .map { scheduledEta(it, "sunferry") }
+            live + timetable
+        } else {
+            apiEtas.filter { it.etaMillis != null }.map {
+                EtaEntry(
+                    etaMillis = it.etaMillis,
+                    remarkZh = it.remarkZh,
+                    remarkEn = it.remarkEn,
+                    destZh = it.destZh,
+                    destEn = it.destEn,
+                    co = "sunferry",
+                )
+            }
+        }
     }
 
-    private fun enc(value: String): String =
-        URLEncoder.encode(value, "UTF-8").replace("+", "%20")
+    /** HKKF: timetable departures at origin, live ETA at destination. */
+    private suspend fun etaHkkf(
+        db: Database,
+        route: RouteEntry,
+        seq: Int,
+    ): List<EtaEntry> {
+        val now = System.currentTimeMillis()
+        return when (seq) {
+            0 -> upcomingTimetable(db, route, now)
+                .filter { it - now < 180 * 60_000L }
+                .map { scheduledEta(it, "hkkf") }
+            1 -> {
+                val bound = if (route.bound["hkkf"] == "I") "inbound" else "outbound"
+                val response = runCatching {
+                    Network.hkkf.eta(route.route.drop(2), bound)
+                }.getOrNull()
+                response?.data.orEmpty().mapNotNull { d ->
+                    parseIso(d.eta)?.let {
+                        EtaEntry(it, "", "", "", "", "hkkf")
+                    }
+                }
+            }
+            else -> emptyList()
+        }
+    }
+
+    /**
+     * Fortune Ferry: the official ETA API is broken upstream, so
+     * hk-bus-eta serves timetable departures only. Same here.
+     */
+    private fun etaFortuneFerry(
+        db: Database,
+        route: RouteEntry,
+        seq: Int,
+    ): List<EtaEntry> {
+        if (seq >= 1) return emptyList()
+        val now = System.currentTimeMillis()
+        return upcomingTimetable(db, route, now)
+            .filter { it - now < 180 * 60_000L }
+            .map { scheduledEta(it, "fortuneferry") }
+    }
+
+    private fun scheduledEta(millis: Long, co: String) = EtaEntry(
+        etaMillis = millis,
+        remarkZh = "預定班次",
+        remarkEn = "Scheduled",
+        destZh = "",
+        destEn = "",
+        co = co,
+    )
+
+    private fun ferryDest(routeName: String): String {
+        val inner = Regex("""\((.*)\)""").find(routeName)?.groupValues?.get(1)
+            ?: routeName
+        return inner.split("-").map { it.trim() }.getOrElse(1) { "" }
+    }
+
+    /** "HH:mm" on the generated date, choosing the closest of -1/0/+1 day. */
+    private fun guessTimeMillis(hhmm: String, generatedMillis: Long): Long? {
+        val parts = hhmm.split(":")
+        if (parts.size != 2) return null
+        val hour = parts[0].toIntOrNull() ?: return null
+        val minute = parts[1].toIntOrNull() ?: return null
+        val generated = LocalDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(generatedMillis), HK_ZONE,
+        )
+        val candidates = listOf(-1L, 0L, 1L).map { offset ->
+            generated.toLocalDate().plusDays(offset)
+                .atTime(hour % 24, minute)
+                .atZone(HK_ZONE).toInstant().toEpochMilli()
+        }
+        return candidates.minByOrNull { abs(it - generatedMillis) }
+    }
+
+    /**
+     * Upcoming exact departures from the route timetable (freq entries
+     * with a null range), scanning today and tomorrow with the correct
+     * service-day flags. Used for ferries, as in hk-bus-eta
+     * getUpcomingFerry.
+     */
+    fun upcomingTimetable(
+        db: Database,
+        route: RouteEntry,
+        fromMillis: Long,
+    ): List<Long> {
+        val freq = route.freq ?: return emptyList()
+        val from = LocalDateTime.ofInstant(
+            java.time.Instant.ofEpochMilli(fromMillis), HK_ZONE,
+        )
+        val out = sortedSetOf<Long>()
+        for (dayOffset in 0..1) {
+            val date = from.toLocalDate().plusDays(dayOffset.toLong())
+            val dayIndex = if (db.isHoliday(date)) 0 else date.dayOfWeek.value % 7
+            for ((serviceId, dayFreq) in freq) {
+                if (db.serviceDayMap[serviceId]?.getOrNull(dayIndex) != "1") continue
+                for ((start, range) in dayFreq) {
+                    if (range != null) continue // headway range, not exact
+                    val millis = hhmmToMillis(date, start) ?: continue
+                    if (millis >= fromMillis) out += millis
+                }
+            }
+        }
+        return out.toList()
+    }
+
+    /**
+     * Timetable rows for display: for the service day matching [date],
+     * (start "HH:mm", end "HH:mm" or null, headway minutes or null).
+     */
+    fun timetableRows(
+        db: Database,
+        route: RouteEntry,
+        date: LocalDate = LocalDate.now(HK_ZONE),
+    ): List<Triple<String, String?, Int?>> {
+        val freq = route.freq ?: return emptyList()
+        val dayIndex = if (db.isHoliday(date)) 0 else date.dayOfWeek.value % 7
+        val rows = ArrayList<Triple<String, String?, Int?>>()
+        for ((serviceId, dayFreq) in freq) {
+            if (db.serviceDayMap[serviceId]?.getOrNull(dayIndex) != "1") continue
+            for ((start, range) in dayFreq) {
+                rows += Triple(
+                    formatHhmm(start),
+                    range?.getOrNull(0)?.let { formatHhmm(it) },
+                    range?.getOrNull(1)?.toIntOrNull()?.div(60),
+                )
+            }
+        }
+        return rows.sortedBy { it.first }
+    }
+
+    private fun formatHhmm(value: String): String {
+        val v = value.padStart(4, '0')
+        val hour = v.take(2).toIntOrNull() ?: return value
+        return "%02d:%s".format(hour % 24, v.drop(2))
+    }
+
+    private fun hhmmToMillis(date: LocalDate, hhmm: String): Long? {
+        val v = hhmm.padStart(4, '0')
+        val hour = v.take(2).toIntOrNull() ?: return null
+        val minute = v.drop(2).take(2).toIntOrNull() ?: return null
+        // Timetable times can exceed 24:00 (after-midnight services).
+        return date.atTime(LocalTime.of(hour % 24, minute))
+            .plusDays((hour / 24).toLong())
+            .atZone(HK_ZONE).toInstant().toEpochMilli()
+    }
+
+    // --------------------------------------------------------------- extras
+
+    /** HKO weather warnings currently in force (warnsum). */
+    suspend fun fetchWeatherWarnings(language: DataLanguage): List<WeatherWarning> {
+        val lang = when (language) {
+            DataLanguage.ENGLISH -> "en"
+            DataLanguage.SIMPLIFIED -> "sc"
+            DataLanguage.TRADITIONAL -> "tc"
+        }
+        return runCatching {
+            Network.weather.warnings(language = lang).values
+                .filter { it.actionCode != "CANCEL" }
+                .map { WeatherWarning(it.code, it.name, it.issueTime) }
+        }.getOrDefault(emptyList())
+    }
+
+    /** App notices from notice.hkbus.app (same source as web NoticeCard). */
+    suspend fun fetchAppNotices(language: DataLanguage): List<NoticeItem> =
+        runCatching {
+            val text = Network.generic.getText("https://notice.hkbus.app/notices.json")
+                .string()
+            val items = Network.json.parseToJsonElement(text) as? JsonArray
+                ?: JsonArray(emptyList())
+            val langKey = if (language == DataLanguage.ENGLISH) "en" else "zh"
+            val now = System.currentTimeMillis()
+            items.mapNotNull { element ->
+                val o = element as? JsonObject ?: return@mapNotNull null
+                if ((o["isShown"] as? JsonPrimitive)?.contentOrNull == "false") {
+                    return@mapNotNull null
+                }
+                val start = parseIso(o.strOrNull("startDate"))
+                val end = parseIso(o.strOrNull("endDate"))
+                if (start != null && now < start) return@mapNotNull null
+                if (end != null && now > end) return@mapNotNull null
+                val contentLines = ((o["content"] as? JsonObject)
+                    ?.get(langKey) as? JsonArray)?.toStringList().orEmpty()
+                val title = contentLines.firstOrNull().orEmpty()
+                if (title.isBlank()) return@mapNotNull null
+                val link = ((o["link"] as? JsonObject)?.get(langKey)
+                    as? JsonPrimitive)?.contentOrNull
+                    ?: o.strOrNull("url") ?: ""
+                NoticeItem(
+                    title = title,
+                    content = contentLines.drop(1).joinToString("\n"),
+                    date = o.strOrNull("startDate")?.take(10) ?: "",
+                    url = link,
+                )
+            }
+        }.getOrDefault(emptyList())
+
+    /** Special traffic news from the Transport Department (XML). */
+    suspend fun fetchTrafficNews(language: DataLanguage): List<NoticeItem> =
+        runCatching {
+            val langPath = if (language == DataLanguage.ENGLISH) "en" else "tc"
+            val xml = Network.generic.getText(
+                "https://resource.data.one.gov.hk/td/$langPath/specialtrafficnews.xml",
+            ).string()
+            parseTrafficNewsXml(xml, language)
+        }.getOrDefault(emptyList())
+
+    private fun parseTrafficNewsXml(
+        xml: String,
+        language: DataLanguage,
+    ): List<NoticeItem> {
+        fun tag(block: String, name: String): String =
+            Regex("<$name>(.*?)</$name>", RegexOption.DOT_MATCHES_ALL)
+                .find(block)?.groupValues?.get(1)
+                ?.replace(Regex("<[^>]+>"), "")
+                ?.replace("&amp;", "&")?.replace("&lt;", "<")
+                ?.replace("&gt;", ">")?.replace("&quot;", "\"")
+                ?.trim() ?: ""
+        val blocks = Regex(
+            "<message>(.*?)</message>",
+            RegexOption.DOT_MATCHES_ALL,
+        ).findAll(xml).map { it.groupValues[1] }.toList()
+        val textTag = if (language == DataLanguage.ENGLISH) "EngText" else "ChinText"
+        val shortTag = if (language == DataLanguage.ENGLISH) "EngShort" else "ChinShort"
+        return blocks.mapNotNull { block ->
+            val content = tag(block, textTag)
+            val title = tag(block, shortTag).ifBlank { content }
+            if (title.isBlank()) return@mapNotNull null
+            NoticeItem(
+                title = title,
+                content = if (content == title) "" else content,
+                date = tag(block, "ReferenceDate"),
+            )
+        }
+    }
+
+    /** Address search via map.gov.hk, HK1980 grid converted to WGS84. */
+    suspend fun searchAddress(query: String): List<AddressResult> {
+        if (query.isBlank()) return emptyList()
+        return runCatching {
+            Network.address.search(query).map { dto ->
+                val (lat, lng) = HkGrid.toWgs84(dto.x, dto.y)
+                AddressResult(
+                    nameZh = dto.nameZH,
+                    nameEn = dto.nameEN,
+                    addressZh = dto.addressZH,
+                    addressEn = dto.addressEN,
+                    lat = lat,
+                    lng = lng,
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
 
     private fun parseIso(value: String?): Long? {
         if (value.isNullOrBlank()) return null
@@ -547,36 +867,34 @@ class Repository(context: Context) {
                 .toInstant().toEpochMilli()
         }.getOrElse {
             runCatching {
-                java.time.LocalDateTime.parse(
+                LocalDateTime.parse(
                     value,
                     DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss"),
-                ).atZone(ZoneId.of("Asia/Hong_Kong")).toInstant().toEpochMilli()
+                ).atZone(HK_ZONE).toInstant().toEpochMilli()
             }.getOrNull()
         }
     }
+
+    companion object {
+        val HK_ZONE: ZoneId = ZoneId.of("Asia/Hong_Kong")
+        private val HOLIDAY_FORMAT: DateTimeFormatter =
+            DateTimeFormatter.ofPattern("yyyyMMdd")
+    }
 }
 
-private fun JSONObject.strOrNull(name: String): String? {
-    if (!has(name) || isNull(name)) return null
-    return str(name).ifBlank { null }
-}
+private fun JsonObject?.str(name: String): String =
+    (this?.get(name) as? JsonPrimitive)?.contentOrNull ?: ""
 
-/**
- * Null-safe optString: Android's org.json returns the literal string
- * "null" for JSON null values, which would otherwise leak into the UI
- * (e.g. MTR Bus busRemark is often JSON null).
- */
-private fun JSONObject.str(name: String, fallback: String = ""): String {
-    if (!has(name) || isNull(name)) return fallback
-    return optString(name, fallback)
-}
+private fun JsonObject.strOrNull(name: String): String? =
+    (this[name] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
-private fun JSONArray.str(index: Int): String {
-    if (isNull(index)) return ""
-    return optString(index, "")
-}
+private fun JsonElement?.toStringList(): List<String> =
+    (this as? JsonArray)?.map {
+        (it as? JsonPrimitive)?.contentOrNull ?: ""
+    } ?: emptyList()
 
-private fun JSONArray?.toStringList(): List<String> {
-    if (this == null) return emptyList()
-    return (0 until length()).map { str(it) }
-}
+// Keep JsonNull referenced so the lenient parsing intent is explicit:
+// operator JSON nulls become JsonNull and the helpers above treat them
+// as missing instead of leaking the literal string "null" into the UI.
+@Suppress("unused")
+private val jsonNullMarker: JsonElement = JsonNull

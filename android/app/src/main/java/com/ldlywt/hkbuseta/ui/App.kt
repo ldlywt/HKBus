@@ -59,6 +59,9 @@ enum class Tab(val labelRes: Int, val icon: ImageVector) {
 sealed interface Destination {
     data class RouteDetail(val route: RouteEntry, val co: String, val seq: Int) : Destination
     data class StopDetail(val stop: MergedStop) : Destination
+    data object Notice : Destination
+    data object Emotion : Destination
+    data object Collections : Destination
 }
 
 @Composable
@@ -66,8 +69,13 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
     val accentIndex by vm.accentIndex.collectAsState()
     val darkMode by vm.darkMode.collectAsState()
     val language by vm.language.collectAsState()
+    val settings by vm.settings.collectAsState()
 
-    HkBusEtaTheme(accentIndex = accentIndex, darkMode = darkMode) {
+    HkBusEtaTheme(
+        accentIndex = accentIndex,
+        darkMode = darkMode,
+        fontSize = settings.fontSize,
+    ) {
         val palette = LocalPalette.current
         val dbState by vm.dbState.collectAsState()
         val location by vm.location.collectAsState()
@@ -80,9 +88,11 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
         var destCo by rememberSaveable { mutableStateOf("") }
         var destSeq by rememberSaveable { mutableStateOf(0) }
         var destStopId by rememberSaveable { mutableStateOf<String?>(null) }
+        var destPage by rememberSaveable { mutableStateOf<String?>(null) }
         fun clearDestination() {
             destRouteKey = null
             destStopId = null
+            destPage = null
         }
         val lang = remember(language) { vm.dataLanguage() }
 
@@ -169,7 +179,9 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
             )
         }
 
-        BackHandler(enabled = destRouteKey != null || destStopId != null) { clearDestination() }
+        BackHandler(
+            enabled = destRouteKey != null || destStopId != null || destPage != null,
+        ) { clearDestination() }
 
         Column(
             Modifier
@@ -235,6 +247,9 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             destRoute != null ->
                                 Destination.RouteDetail(destRoute, destCo, destSeq)
                             destStop != null -> Destination.StopDetail(destStop)
+                            destPage == "notice" -> Destination.Notice
+                            destPage == "emotion" -> Destination.Emotion
+                            destPage == "collections" -> Destination.Collections
                             else -> null
                         }
                         when (val dest = destination) {
@@ -256,6 +271,22 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                 onBack = { clearDestination() },
                                 onOpenRoute = openRoute,
                             )
+                            Destination.Notice -> NoticeScreen(
+                                vm = vm,
+                                lang = lang,
+                                onBack = { clearDestination() },
+                            )
+                            Destination.Emotion -> EmotionScreen(
+                                vm = vm,
+                                onBack = { clearDestination() },
+                            )
+                            Destination.Collections -> CollectionsScreen(
+                                vm = vm,
+                                db = db,
+                                lang = lang,
+                                onBack = { clearDestination() },
+                                onOpenRoute = openRoute,
+                            )
                             null -> when (tab) {
                                 Tab.HOME -> HomeScreen(
                                     vm = vm,
@@ -266,6 +297,8 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onRequestLocation = { requestLocation() },
                                     onOpenRoute = openRoute,
                                     onOpenStop = { destStopId = it.id; destRouteKey = null },
+                                    onOpenNotices = { destPage = "notice" },
+                                    onOpenCollections = { destPage = "collections" },
                                 )
                                 Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
                                 Tab.STOPS -> StopsScreen(
@@ -276,16 +309,35 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onRequestLocation = { requestLocation() },
                                     onOpenStop = { destStopId = it.id; destRouteKey = null },
                                 )
-                                Tab.PLAN -> PlanScreen(vm, db, lang, openRoute)
-                                Tab.SETTINGS -> SettingsScreen(vm, onLanguageChanged)
+                                Tab.PLAN -> PlanScreen(
+                                    vm, db, lang, location, openRoute,
+                                )
+                                Tab.SETTINGS -> SettingsScreen(
+                                    vm,
+                                    onLanguageChanged,
+                                    onOpenNotices = { destPage = "notice" },
+                                    onOpenEmotion = { destPage = "emotion" },
+                                    onOpenCollections = { destPage = "collections" },
+                                )
                             }
                         }
                     }
                 }
             }
+            val readyDb = (dbState as? DbState.Ready)?.db
+            if (readyDb != null) {
+                PinnedEtasBar(vm = vm, db = readyDb, lang = lang) { route, co, seq ->
+                    destRouteKey = route.key
+                    destCo = co
+                    destSeq = seq
+                    destStopId = null
+                    destPage = null
+                }
+            }
             BottomNav(
                 tab = tab,
-                destinationOpen = destRouteKey != null || destStopId != null,
+                destinationOpen = destRouteKey != null || destStopId != null ||
+                    destPage != null,
                 onSelect = {
                     tabName = it.name
                     clearDestination()
