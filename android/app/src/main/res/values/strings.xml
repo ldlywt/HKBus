@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HKBus</string>
-    <string name="app_subtitle">Free · No ads</string>
+    <string name="app_subtitle">Free &amp; Open Source</string>
     <string name="tab_home">Home</string>
     <string name="tab_search">Search</string>
     <string name="tab_stops">Stops</string>
@@ -154,7 +154,7 @@
     <string name="fav_add_line">Find a route</string>
     <string name="donate_title">Support the author</string>
     <string name="donate_entry_sub">Ko-fi / WeChat Pay / Alipay · completely voluntary</string>
-    <string name="donate_body">HKBus is free, has no ads, and every feature stays free. If it helps your daily trips, you can buy the author a coffee — completely voluntary, and thank you either way.</string>
+    <string name="donate_body">HKBus is free and open source, and every feature stays free. If it helps your daily trips, you can buy the author a coffee — completely voluntary, and thank you either way.</string>
     <string name="donate_kofi">Ko-fi</string>
     <string name="donate_kofi_sub">Support via Ko-fi, one-off or monthly</string>
     <string name="donate_open">Open</string>

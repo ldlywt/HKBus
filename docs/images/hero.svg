@@ -59,7 +59,7 @@
     <text x="74" y="258" font-size="23" fill="#8A9099">打开就能查下一班车还有几分钟</text>
     <g font-size="20" font-weight="600">
       <rect x="72" y="292" width="118" height="42" rx="21" fill="#F2762E"/>
-      <text x="131" y="320" text-anchor="middle" fill="#FFFFFF">免费 · 无广告</text>
+      <text x="131" y="320" text-anchor="middle" fill="#FFFFFF">免费开源</text>
       <rect x="204" y="292" width="196" height="42" rx="21" fill="#FFFFFF"/>
       <text x="302" y="320" text-anchor="middle" fill="#3A3E44">简体 / 繁體 / English</text>
       <rect x="414" y="292" width="132" height="42" rx="21" fill="#FFFFFF"/>

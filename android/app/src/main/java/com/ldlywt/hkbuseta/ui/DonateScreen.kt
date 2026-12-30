@@ -48,7 +48,7 @@ import com.ldlywt.hkbuseta.R
 private const val KOFI_URL = "https://ko-fi.com/ldlywt"
 
 /**
- * Support / donate page, opened from Settings. HKBus is free with no ads
+ * Support / donate page, opened from Settings. HKBus is free and open source
  * and every feature stays free; donations are purely voluntary, via
  * Ko-fi or the author's WeChat Pay / Alipay QR codes. The QR codes are
  * vector drawables generated from the original codes and verified by

@@ -6,7 +6,7 @@
 
 **Your next bus, at a glance.**
 
-A free, ad-free Hong Kong public transport arrival app — buses, green minibuses, Light Rail, MTR and ferries in one native Android app, reimplemented with Kotlin + Jetpack Compose from the open-source [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) web app. Same features, native implementation.
+A free and open-source Hong Kong public transport arrival app — buses, green minibuses, Light Rail, MTR and ferries in one native Android app, reimplemented with Kotlin + Jetpack Compose from the open-source [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) web app. Same features, native implementation.
 
 **English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-HK.md)
 
@@ -27,7 +27,7 @@ A free, ad-free Hong Kong public transport arrival app — buses, green minibuse
 | 🗺️ **Real maps** | MapLibre maps with route polylines and stop markers, built on OpenStreetMap data |
 | 🔀 **Plan across town** | Point-to-point journey planning with up to two transfers, walking legs, fares and address search |
 | 🎨 **Made to look good** | Light-gray canvas, white cards, 5 accent colours, dark mode, 3 languages (English / 简体中文 / 繁體中文), system font |
-| 🔒 **No tracking** | No account, no ads, no analytics, no Firebase — your favourites stay on your device |
+| 🔒 **No tracking** | No account, no analytics, no Firebase — your favourites stay on your device |
 
 <div align="center">
 <img src="docs/images/phone-home.svg" width="32%" alt="Home: nearby stop Hong Kong Science Park and route arrivals" />
@@ -82,7 +82,7 @@ Data belongs to its providers; this app only queries and displays it.
 
 ## ☕️ Support
 
-HKBus is free and ad-free, and every feature is free. If it helps your daily commute, you can buy the author a coffee — completely optional, and thank you either way.
+HKBus is free and open source, and every feature is free. If it helps your daily commute, you can buy the author a coffee — completely optional, and thank you either way.
 
 <a href="https://ko-fi.com/ldlywt"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Support me on Ko-fi" height="36" /></a>
 

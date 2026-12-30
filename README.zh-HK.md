@@ -6,7 +6,7 @@
 
 **下一班車，一眼就知。**
 
-免費、無廣告的香港公共交通到站預報 App——巴士、綠色小巴、輕鐵、港鐵同渡輪都在一個原生 Android 應用入面。佢將開源項目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 嘅 React 網頁版功能，用 Kotlin + Jetpack Compose 重新實現：功能保持一致，實現方式換成原生。
+免費開源的香港公共交通到站預報 App——巴士、綠色小巴、輕鐵、港鐵同渡輪都在一個原生 Android 應用入面。佢將開源項目 [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) 嘅 React 網頁版功能，用 Kotlin + Jetpack Compose 重新實現：功能保持一致，實現方式換成原生。
 
 [English](README.md) · [简体中文](README.zh-CN.md) · **繁體中文**
 
@@ -27,7 +27,7 @@
 | 🗺️ **真實地圖** | MapLibre 地圖畫路線折線同車站，數據來自 OpenStreetMap |
 | 🔀 **跨區規劃** | 點對點轉乘規劃（最多兩次轉乘），連步行段、車費同地址搜尋 |
 | 🎨 **好睇好用** | 淺灰底、白卡片、五色主題、深色模式、三語言（English / 简体中文 / 繁體中文）、系統預設字體 |
-| 🔒 **不追蹤** | 無帳戶、無廣告、無統計、無 Firebase，收藏數據只存喺本機 |
+| 🔒 **不追蹤** | 無帳戶、無統計、無 Firebase，收藏數據只存喺本機 |
 
 <div align="center">
 <img src="docs/images/phone-home.svg" width="32%" alt="首頁：附近車站香港科學園與路線到站時間" />
@@ -82,7 +82,7 @@ Release 會生成分 ABI 嘅 split APK（`arm64-v8a`、`armeabi-v7a`）同一個
 
 ## ☕️ 支持作者
 
-HKBus 免費、無廣告，所有功能都免費開放。如果佢幫到你日常出行，可以請作者飲杯咖啡——完全自願，無論如何都多謝你使用。
+HKBus 免費開源，所有功能都免費開放。如果佢幫到你日常出行，可以請作者飲杯咖啡——完全自願，無論如何都多謝你使用。
 
 <a href="https://ko-fi.com/ldlywt"><img src="https://storage.ko-fi.com/cdn/kofi3.png?v=3" alt="Support me on Ko-fi" height="36" /></a>
 

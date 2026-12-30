@@ -21,7 +21,7 @@
     <path d="M47,72.8 h14 a1.7,1.7 0 0 1 1.7,1.7 v0.4 a1.7,1.7 0 0 1 -1.7,1.7 h-14 a1.7,1.7 0 0 1 -1.7,-1.7 v-0.4 a1.7,1.7 0 0 1 1.7,-1.7 z" fill="#F2762E"/>
   </g>
   <text x="92" y="88" font-size="30" font-weight="800" fill="#1B1D20">HKBus</text>
-  <text x="92" y="110" font-size="15" fill="#8A9099">免费 · 无广告</text>
+  <text x="92" y="110" font-size="15" fill="#8A9099">免费开源</text>
   <circle cx="338" cy="85" r="25" fill="#FFFFFF"/>
   <g stroke="#3A3E44" stroke-width="3.4" fill="none" stroke-linecap="round">
     <circle cx="338" cy="85" r="7"/>

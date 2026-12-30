@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HKBus</string>
-    <string name="app_subtitle">免費 · 無廣告</string>
+    <string name="app_subtitle">免費開源</string>
     <string name="tab_home">首頁</string>
     <string name="tab_search">搜尋</string>
     <string name="tab_stops">車站</string>
@@ -154,7 +154,7 @@
     <string name="fav_add_line">去添加路線</string>
     <string name="donate_title">支持作者</string>
     <string name="donate_entry_sub">Ko-fi / 微信收款 / 支付寶 · 完全自願</string>
-    <string name="donate_body">HKBus 免費、無廣告，所有功能都免費開放。如果它幫到你的日常出行，可以請作者飲杯咖啡——完全自願，無論如何都多謝你使用。</string>
+    <string name="donate_body">HKBus 免費開源，所有功能都免費開放。如果它幫到你的日常出行，可以請作者飲杯咖啡——完全自願，無論如何都多謝你使用。</string>
     <string name="donate_kofi">Ko-fi</string>
     <string name="donate_kofi_sub">透過 Ko-fi 支持，可單次亦可按月</string>
     <string name="donate_open">開啟</string>
