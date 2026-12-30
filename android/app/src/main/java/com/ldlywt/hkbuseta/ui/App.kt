@@ -2,8 +2,6 @@ package com.ldlywt.hkbuseta.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.location.Location
-import android.location.LocationManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -41,11 +39,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -67,6 +68,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.ldlywt.hkbuseta.DbState
 import com.ldlywt.hkbuseta.MainViewModel
 import com.ldlywt.hkbuseta.R
@@ -77,6 +80,7 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
+import kotlinx.coroutines.launch
 
 // Bottom navigation order from the confirmed design: Home, Favorites,
 // Search, Stops, Plan. Settings lives behind the gear at the top-right
@@ -163,56 +167,15 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                     ) == PackageManager.PERMISSION_GRANTED,
             )
         }
-        fun refreshLocation() {
+        val appScope = rememberCoroutineScope()
+        // Location lives in the ViewModel: refreshLocationFresh forces
+        // a live fix (GPS + network) instead of trusting last-known,
+        // which pinned "nearby" to wherever the app last ran. The old
+        // code here only read last-known and asked for one update when
+        // it was >5 min old, and pull-to-refresh never called it at all.
+        fun refreshLocation(forceFresh: Boolean = false) {
             if (!hasLocationPermission) return
-            try {
-                val manager =
-                    context.getSystemService(android.content.Context.LOCATION_SERVICE)
-                        as LocationManager
-                val best: Location? = listOf(
-                    LocationManager.GPS_PROVIDER,
-                    LocationManager.NETWORK_PROVIDER,
-                    LocationManager.PASSIVE_PROVIDER,
-                ).mapNotNull { provider ->
-                    try {
-                        manager.getLastKnownLocation(provider)
-                    } catch (e: Exception) {
-                        null
-                    }
-                }.maxByOrNull { it.time }
-                vm.setLocation(best)
-                // Last-known can be hours old (or from another district);
-                // if it is stale, ask for one fresh fix as well.
-                val stale = best == null ||
-                    System.currentTimeMillis() - best.time > 5 * 60_000L
-                if (stale) {
-                    val provider = when {
-                        manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER) ->
-                            LocationManager.NETWORK_PROVIDER
-                        manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ->
-                            LocationManager.GPS_PROVIDER
-                        else -> null
-                    }
-                    if (provider != null) {
-                        if (android.os.Build.VERSION.SDK_INT >= 30) {
-                            manager.getCurrentLocation(
-                                provider,
-                                null,
-                                ContextCompat.getMainExecutor(context),
-                            ) { fresh -> vm.setLocation(fresh) }
-                        } else {
-                            @Suppress("DEPRECATION")
-                            manager.requestSingleUpdate(
-                                provider,
-                                { fresh -> vm.setLocation(fresh) },
-                                null,
-                            )
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                // Location is best-effort; UI shows the unavailable state.
-            }
+            appScope.launch { vm.refreshLocationFresh(forceFresh = forceFresh) }
         }
         val permissionLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions(),
@@ -222,6 +185,26 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
         }
         LaunchedEffect(hasLocationPermission) {
             if (hasLocationPermission) refreshLocation()
+        }
+        // Coming back to the app (or back to the home tab) after
+        // walking somewhere: if the fix is over a minute old, take a
+        // fresh one automatically instead of showing the old district.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner, hasLocationPermission) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_RESUME &&
+                    hasLocationPermission && vm.locationIsStale()
+                ) {
+                    refreshLocation(forceFresh = true)
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        LaunchedEffect(tab, hasLocationPermission) {
+            if (tab == Tab.HOME && hasLocationPermission && vm.locationIsStale()) {
+                refreshLocation(forceFresh = true)
+            }
         }
         fun requestLocation() {
             permissionLauncher.launch(
@@ -418,6 +401,9 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         location = location,
                                         hasLocationPermission = hasLocationPermission,
                                         onRequestLocation = { requestLocation() },
+                                        onRefreshLocation = {
+                                            vm.refreshLocationFresh(forceFresh = true)
+                                        },
                                         onOpenRoute = openRoute,
                                         onOpenStop = { destStopId = it.id; destRouteKey = null },
                                         onOpenNotices = { destPage = "notice" },
@@ -445,7 +431,9 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         db = db,
                                         lang = lang,
                                         location = location,
-                                        onRefreshLocation = { refreshLocation() },
+                                        onRefreshLocation = {
+                                            refreshLocation(forceFresh = true)
+                                        },
                                         onOpenRoute = openRoute,
                                     )
                                 }

@@ -122,6 +122,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("favSortByTime", true)
         set(value) = sp.edit().putBoolean("favSortByTime", value).apply()
 
+    /** Home nearby sort: true = fastest ETA first, false = by distance. */
+    var nearbySortByTime: Boolean
+        get() = sp.getBoolean("nearbySortByTime", true)
+        set(value) = sp.edit().putBoolean("nearbySortByTime", value).apply()
+
     /**
      * Directions removed individually from a whole-stop favorite,
      * "mergedStopId|routeKey". Cleared when the stop is unstarred so

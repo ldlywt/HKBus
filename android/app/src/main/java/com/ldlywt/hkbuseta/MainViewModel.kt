@@ -1,7 +1,16 @@
 package com.ldlywt.hkbuseta
 
+import android.Manifest
 import android.app.Application
+import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.location.LocationRequest
+import android.os.Build
+import android.os.Looper
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.ldlywt.hkbuseta.data.AddressResult
@@ -32,6 +41,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+
+/** Outcome of a location refresh, so the UI can tell the user plainly. */
+enum class LocationRefreshResult {
+    /** A fresh fix arrived and is now the current location. */
+    FRESH,
+
+    /** No fresh fix in time; fell back to the newest last-known fix. */
+    STALE_FALLBACK,
+
+    /** No fix at all (fresh or last-known). */
+    FAILED,
+
+    /** Location permission not granted. */
+    NO_PERMISSION,
+
+    /** GPS/network location providers are switched off. */
+    PROVIDERS_OFF,
+}
 
 sealed interface DbState {
     data object Loading : DbState
@@ -320,6 +347,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _favSortByTime.value = value
     }
 
+    /** Home nearby sort mode (true = fastest ETA first), persisted. */
+    private val _nearbySortByTime = MutableStateFlow(prefs.nearbySortByTime)
+    val nearbySortByTime: StateFlow<Boolean> = _nearbySortByTime.asStateFlow()
+
+    fun setNearbySortByTime(value: Boolean) {
+        prefs.nearbySortByTime = value
+        _nearbySortByTime.value = value
+    }
+
     /**
      * Apply a whole favorites snapshot at once. The favorites tab uses
      * this for removals and for snackbar undo (restore the snapshot
@@ -421,7 +457,150 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ------------------------------------------------------------------ ETA
 
     fun setLocation(location: Location?) {
-        if (location != null) _location.value = location
+        if (location == null) return
+        // Never let an older cached fix overwrite a fresher one: after
+        // walking to a new stop, a stale last-known replayed by the
+        // system would otherwise pin "nearby" to the old district.
+        val current = _location.value
+        if (current == null || location.time >= current.time) {
+            _location.value = location
+        }
+    }
+
+    /** True when there is no fix or it is older than [maxAgeMs]. */
+    fun locationIsStale(maxAgeMs: Long = LOCATION_STALE_MS): Boolean {
+        val current = _location.value ?: return true
+        return System.currentTimeMillis() - current.time > maxAgeMs
+    }
+
+    private fun hasLocationPermission(): Boolean {
+        val app = getApplication<Application>()
+        return ContextCompat.checkSelfPermission(
+            app, Manifest.permission.ACCESS_FINE_LOCATION,
+        ) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                app, Manifest.permission.ACCESS_COARSE_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun lastKnownLocation(manager: LocationManager): Location? =
+        listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER,
+        ).mapNotNull { provider ->
+            try {
+                @Suppress("MissingPermission")
+                manager.getLastKnownLocation(provider)
+            } catch (e: Exception) {
+                null
+            }
+        }.maxByOrNull { it.time }
+
+    /**
+     * Force a fresh location fix. This is what pull-to-refresh calls:
+     * it registers for live updates on every enabled provider (GPS +
+     * network, fused on API 31+) instead of trusting last-known, which
+     * can be from wherever the user was when the app last ran.
+     *
+     * Returns as soon as a fix is accurate enough (<= 50 m), or after
+     * a short grace period with the best fix seen, or at [timeoutMs].
+     * Fixes timestamped well before the request are cached replays and
+     * are ignored. Every accepted fix is published immediately, so the
+     * nearby list recomputes as soon as the position moves. On timeout
+     * it falls back to the newest last-known fix and says so via
+     * [LocationRefreshResult.STALE_FALLBACK] instead of failing silently.
+     *
+     * With [forceFresh] false (app start / resume), a fix younger than
+     * 60 s is kept as-is and no providers are woken up.
+     */
+    suspend fun refreshLocationFresh(
+        forceFresh: Boolean = true,
+        timeoutMs: Long = 8_000L,
+    ): LocationRefreshResult {
+        if (!hasLocationPermission()) return LocationRefreshResult.NO_PERMISSION
+        if (!forceFresh && !locationIsStale()) return LocationRefreshResult.FRESH
+        val app = getApplication<Application>()
+        val manager = app.getSystemService(Context.LOCATION_SERVICE)
+            as? LocationManager ?: return LocationRefreshResult.FAILED
+        // Seed the UI with last-known right away (guarded by timestamp
+        // in setLocation) while the fresh fix is on its way.
+        setLocation(lastKnownLocation(manager))
+        val providers = buildList {
+            if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
+            add(LocationManager.GPS_PROVIDER)
+            add(LocationManager.NETWORK_PROVIDER)
+        }.filter { provider ->
+            try {
+                manager.isProviderEnabled(provider)
+            } catch (e: Exception) {
+                false
+            }
+        }
+        if (providers.isEmpty()) return LocationRefreshResult.PROVIDERS_OFF
+        val startedAt = System.currentTimeMillis()
+        var best: Location? = null
+        val listener = LocationListener { fix ->
+            // Ignore cached replays from before this request.
+            if (fix.time < startedAt - 20_000L) return@LocationListener
+            val previous = best
+            if (previous == null ||
+                (fix.hasAccuracy() && fix.accuracy < previous.accuracy)
+            ) {
+                best = fix
+            }
+            setLocation(fix)
+        }
+        try {
+            for (provider in providers) {
+                try {
+                    @Suppress("MissingPermission")
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        manager.requestLocationUpdates(
+                            provider,
+                            LocationRequest.Builder(1_000L)
+                                .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+                                .setMinUpdateDistanceMeters(0f)
+                                .build(),
+                            ContextCompat.getMainExecutor(app),
+                            listener,
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        manager.requestLocationUpdates(
+                            provider, 0L, 0f, listener, Looper.getMainLooper(),
+                        )
+                    }
+                } catch (e: Exception) {
+                    // One provider failing must not block the others.
+                }
+            }
+            // Wait for a good-enough fix: accurate fix wins instantly,
+            // any fix is accepted after a grace period (network fixes
+            // are usually plenty for a 100 m nearby radius), and the
+            // hard timeout bounds the pull-to-refresh spinner.
+            while (true) {
+                val fix = best
+                val elapsed = System.currentTimeMillis() - startedAt
+                if (fix != null && fix.hasAccuracy() && fix.accuracy <= 50f) break
+                if (fix != null && elapsed >= 2_500L) break
+                if (elapsed >= timeoutMs) break
+                delay(100L)
+            }
+        } finally {
+            try {
+                manager.removeUpdates(listener)
+            } catch (e: Exception) {
+                // Nothing sensible to do; updates die with the process.
+            }
+        }
+        if (best != null) return LocationRefreshResult.FRESH
+        val fallback = lastKnownLocation(manager)
+        if (fallback != null) {
+            setLocation(fallback)
+            return LocationRefreshResult.STALE_FALLBACK
+        }
+        return LocationRefreshResult.FAILED
     }
 
     fun requestEta(route: RouteEntry, co: String, seq: Int, force: Boolean = false) {
@@ -463,6 +642,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshEtas(requests: List<Triple<RouteEntry, String, Int>>) {
         requests.forEach { (route, co, seq) -> requestEta(route, co, seq, force = true) }
+    }
+
+    /**
+     * Force-refresh [requests] and suspend until they settle (loaded,
+     * no-data or failed) or [timeoutMs] passes, so a pull-to-refresh
+     * spinner reflects real work instead of a fixed delay. Requests
+     * already in flight are awaited too.
+     */
+    suspend fun refreshEtasAndWait(
+        requests: List<Triple<RouteEntry, String, Int>>,
+        timeoutMs: Long = 6_000L,
+    ) {
+        if (requests.isEmpty()) return
+        val keys = requests.map { (route, co, seq) -> etaKey(route, co, seq) }
+        refreshEtas(requests)
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < deadline) {
+            val pending = synchronized(etaInFlight) {
+                keys.any { it in etaInFlight || it in etaPendingRefresh }
+            }
+            if (!pending) return
+            delay(100L)
+        }
     }
 
     /** Auto-refresh visible ETAs on the configured interval. */
@@ -507,6 +709,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private companion object {
         const val ETA_TTL_MS = 60_000L
+
+        /** A fix older than this is refreshed on home entry / resume. */
+        const val LOCATION_STALE_MS = 60_000L
     }
 }
 

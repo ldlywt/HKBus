@@ -104,6 +104,9 @@
     <string name="locating">Locating…</string>
     <string name="location_permission_denied">Location permission denied. Allow location or search for a stop instead.</string>
     <string name="location_failed">Could not get your location. Try again or search for a stop instead.</string>
+    <string name="nearby_sort_distance">By distance</string>
+    <string name="location_stale_fallback">Could not get a fresh fix; showing your last known location.</string>
+    <string name="location_providers_off">Location is turned off. Turn it on to refresh nearby routes.</string>
     <string name="settings_eta_format">ETA display</string>
     <string name="eta_diff">Minutes</string>
     <string name="eta_exact">Clock time</string>

@@ -1,6 +1,7 @@
 package com.ldlywt.hkbuseta.ui
 
 import android.location.Location
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,8 +25,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,15 +39,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ldlywt.hkbuseta.LocationRefreshResult
 import com.ldlywt.hkbuseta.MainViewModel
 import com.ldlywt.hkbuseta.R
 import com.ldlywt.hkbuseta.data.BusSortOrder
 import com.ldlywt.hkbuseta.data.DataLanguage
+import com.ldlywt.hkbuseta.data.EtaState
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
 import com.ldlywt.hkbuseta.data.RouteEntry
@@ -104,6 +106,9 @@ fun resolveEtaKey(
     if (seq !in (route.stops[co]?.indices ?: IntRange.EMPTY)) return null
     return Triple(route, co, seq)
 }
+
+/** Max nearby routes whose ETA is prefetched for display + time sort. */
+private const val NEARBY_ETA_FETCH_CAP = 160
 
 data class NearbyRoute(
     val route: RouteEntry,
@@ -170,7 +175,6 @@ fun nearbyRoutesGrouped(
     }.filterValues { it.isNotEmpty() }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
@@ -179,15 +183,18 @@ fun HomeScreen(
     location: Location?,
     hasLocationPermission: Boolean,
     onRequestLocation: () -> Unit,
+    onRefreshLocation: suspend () -> LocationRefreshResult,
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
     onOpenStop: (MergedStop) -> Unit,
     onOpenNotices: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
+    val context = LocalContext.current
     val settings by vm.settings.collectAsState()
     val weather by vm.weather.collectAsState()
     val appNotices by vm.appNotices.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
+    val sortByTime by vm.nearbySortByTime.collectAsState()
 
     val nearbyGrouped = remember(
         db, location, settings.searchRange, settings.isRouteFilter,
@@ -196,23 +203,115 @@ fun HomeScreen(
             nearbyRoutesGrouped(db, it, settings.searchRange, settings.isRouteFilter)
         } ?: emptyMap()
     }
+    // Fastest bus first (default) or nearest stop first, per group.
+    // Routes with no live ETA yet / no service sort behind timed ones,
+    // then by distance. Keys are stable and items animate, so the list
+    // glides into order as ETAs land instead of jumping.
+    val displayGrouped = remember(nearbyGrouped, etaCache, sortByTime) {
+        if (!sortByTime) {
+            nearbyGrouped.mapValues { (_, routes) ->
+                routes.sortedBy { it.distanceMeters }
+            }
+        } else {
+            val now = System.currentTimeMillis()
+            nearbyGrouped.mapValues { (_, routes) ->
+                routes.sortedWith(
+                    compareBy(
+                        { item: NearbyRoute ->
+                            val state = etaCache[
+                                vm.etaKey(item.route, item.co, item.seq)
+                            ]
+                            val next = (state as? EtaState.Loaded)?.etas
+                                ?.mapNotNull { it.etaMillis }
+                                ?.filter { it >= now - 90_000L }
+                                ?.minOrNull()
+                            // No timed ETA (loading / no data / failed)
+                            // goes behind every timed route.
+                            next ?: Long.MAX_VALUE
+                        },
+                        { it.distanceMeters },
+                    ),
+                )
+            }
+        }
+    }
     val nearbyFlat = remember(nearbyGrouped) { nearbyGrouped.values.flatten() }
+    // ETA coverage for sorting: fetch every displayed route, nearest
+    // first, in batches. The old cap of 40 left the rest of an 80-route
+    // group unsortable (and showing "no live data"). Each route is one
+    // small operator request (joint routes one per company) behind an
+    // 8-wide semaphore in the ViewModel; batching keeps a 400 m+ list
+    // from firing 160 requests in one burst. Beyond the cap (huge
+    // custom ranges) routes simply sort as no-data until opened.
     LaunchedEffect(nearbyFlat) {
-        nearbyFlat.take(40).forEach { vm.requestEta(it.route, it.co, it.seq) }
+        val prioritised = nearbyFlat.sortedBy { it.distanceMeters }
+            .take(NEARBY_ETA_FETCH_CAP)
+        prioritised.chunked(40).forEachIndexed { index, batch ->
+            if (index > 0) delay(600L)
+            batch.forEach { vm.requestEta(it.route, it.co, it.seq) }
+        }
     }
     var showCustomRange by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val locationStaleText = stringResource(R.string.location_stale_fallback)
+    val locationFailedText = stringResource(R.string.location_failed)
+    val locationOffText = stringResource(R.string.location_providers_off)
 
-    PullToRefreshBox(
+    ThemedPullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
-            refreshing = true
-            vm.refreshEtas(nearbyFlat.take(40).map { Triple(it.route, it.co, it.seq) })
-            vm.refreshWeatherAndNotices()
-            scope.launch {
-                delay(700)
-                refreshing = false
+            if (!refreshing) {
+                refreshing = true
+                scope.launch {
+                    try {
+                        if (!hasLocationPermission) {
+                            onRequestLocation()
+                        } else {
+                            // Real refresh: fresh fix first (the old code
+                            // never re-located, so after walking to a new
+                            // stop it kept refreshing the old district's
+                            // routes), then nearby recomputes from the new
+                            // position and ETAs are force-refetched.
+                            when (onRefreshLocation()) {
+                                LocationRefreshResult.FRESH -> Unit
+                                LocationRefreshResult.STALE_FALLBACK ->
+                                    Toast.makeText(
+                                        context, locationStaleText,
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                LocationRefreshResult.PROVIDERS_OFF ->
+                                    Toast.makeText(
+                                        context, locationOffText,
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                LocationRefreshResult.FAILED,
+                                LocationRefreshResult.NO_PERMISSION ->
+                                    Toast.makeText(
+                                        context, locationFailedText,
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                            }
+                        }
+                        vm.refreshWeatherAndNotices()
+                        val freshLocation = vm.location.value
+                        val targets = if (freshLocation != null) {
+                            nearbyRoutesGrouped(
+                                db, freshLocation,
+                                settings.searchRange, settings.isRouteFilter,
+                            ).values.flatten()
+                        } else {
+                            nearbyFlat
+                        }
+                        vm.refreshEtasAndWait(
+                            targets.sortedBy { it.distanceMeters }
+                                .take(NEARBY_ETA_FETCH_CAP)
+                                .map { Triple(it.route, it.co, it.seq) },
+                        )
+                    } finally {
+                        refreshing = false
+                    }
+                }
             }
         },
         modifier = Modifier.fillMaxSize(),
@@ -357,7 +456,29 @@ fun HomeScreen(
                 EmptyState(stringResource(R.string.no_nearby_routes))
             }
         }
-        nearbyGrouped.forEach { (type, routes) ->
+        if (nearbyGrouped.isNotEmpty()) {
+            item(key = "nearby-sort") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        label = stringResource(R.string.fav_sort_time),
+                        selected = sortByTime,
+                        modifier = Modifier.weight(1f),
+                        onClick = { vm.setNearbySortByTime(true) },
+                    )
+                    FilterChip(
+                        label = stringResource(R.string.nearby_sort_distance),
+                        selected = !sortByTime,
+                        modifier = Modifier.weight(1f),
+                        onClick = { vm.setNearbySortByTime(false) },
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
+            }
+        }
+        displayGrouped.forEach { (type, routes) ->
             item(key = "nearby-header-$type") {
                 SectionTitle(
                     stringResource(
@@ -376,19 +497,26 @@ fun HomeScreen(
                 routes,
                 key = { _, it -> "near-$type-${it.route.key}-${it.co}-${it.seq}" },
             ) { index, item ->
-                StaggerItem(index, group = "home-nearest") {
-                    RouteCard(
-                        route = item.route,
-                        lang = lang,
-                        etaState = etaCache[vm.etaKey(item.route, item.co, item.seq)],
-                        stopName = (db.stopById[item.stopId]?.displayName(lang) ?: "") +
-                            " · " + distanceText(item.distanceMeters),
-                        onClick = { onOpenRoute(item.route, item.co, item.seq) },
-                        etaFormat = settings.etaFormat,
-                        annotateScheduled = settings.annotateScheduled,
-                        platformMode = settings.platformMode,
-                        seq = item.seq,
-                    )
+                // animateItem: when ETAs land and the time sort reorders
+                // the group, cards glide to their new slot.
+                Box(Modifier.animateItem()) {
+                    StaggerItem(index, group = "home-nearest") {
+                        RouteCard(
+                            route = item.route,
+                            lang = lang,
+                            etaState = etaCache[
+                                vm.etaKey(item.route, item.co, item.seq)
+                            ],
+                            stopName = (db.stopById[item.stopId]
+                                ?.displayName(lang) ?: "") +
+                                " · " + distanceText(item.distanceMeters),
+                            onClick = { onOpenRoute(item.route, item.co, item.seq) },
+                            etaFormat = settings.etaFormat,
+                            annotateScheduled = settings.annotateScheduled,
+                            platformMode = settings.platformMode,
+                            seq = item.seq,
+                        )
+                    }
                 }
             }
         }
