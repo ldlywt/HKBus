@@ -5,7 +5,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -893,8 +892,3 @@ private fun JsonElement?.toStringList(): List<String> =
         (it as? JsonPrimitive)?.contentOrNull ?: ""
     } ?: emptyList()
 
-// Keep JsonNull referenced so the lenient parsing intent is explicit:
-// operator JSON nulls become JsonNull and the helpers above treat them
-// as missing instead of leaking the literal string "null" into the UI.
-@Suppress("unused")
-private val jsonNullMarker: JsonElement = JsonNull

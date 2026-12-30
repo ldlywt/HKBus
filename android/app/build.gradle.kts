@@ -15,12 +15,20 @@ android {
         targetSdk = 35
         versionCode = 2
         versionName = "2.0.0"
+        // Only ship the three app languages; strips library translations.
+        resConfigs("en", "zh-rCN", "zh-rHK")
     }
 
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // MapLibre ships a ~8-12 MB native lib per ABI. Release APKs
+            // only need real devices (arm64 + 32-bit ARM); x86/x86_64 are
+            // emulator-only and stay in debug builds.
+            ndk {
+                abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -53,7 +61,6 @@ dependencies {
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
-    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // Modern networking stack: Retrofit + OkHttp + Kotlinx Serialization.
