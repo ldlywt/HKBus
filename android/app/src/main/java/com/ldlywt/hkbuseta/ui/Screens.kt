@@ -219,7 +219,10 @@ fun HomeScreen(
     ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         if (weather.isNotEmpty()) {
             item {
@@ -584,7 +587,10 @@ fun SearchScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(
+                    start = 16.dp, end = 16.dp, top = 6.dp,
+                    bottom = glassNavBottomContentPadding(),
+                ),
             ) {
                 itemsIndexed(results, key = { _, it -> it.key }) { index, route ->
                     StaggerItem(index, group = "search-results") {
@@ -706,7 +712,10 @@ fun StopsScreen(
         }
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 6.dp,
+                bottom = glassNavBottomContentPadding(),
+            ),
         ) {
             if (query.isNotBlank()) {
                 if (searchResults.isEmpty()) {
@@ -859,7 +868,10 @@ fun StopDetailScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {

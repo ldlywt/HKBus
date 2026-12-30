@@ -264,7 +264,10 @@ fun RouteDetailScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp, end = 16.dp, top = 6.dp,
+                bottom = glassNavBottomContentPadding(),
+            ),
         ) {
             // ---- header: back + title, refresh, updated time ----
             item(key = "header") {

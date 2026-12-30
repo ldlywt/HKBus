@@ -414,7 +414,8 @@ fun FavoritesScreen(
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 6.dp, bottom = 24.dp,
+                    start = 16.dp, end = 16.dp, top = 6.dp,
+                    bottom = glassNavBottomContentPadding(),
                 ),
             ) {
                 item {
@@ -511,7 +512,10 @@ fun FavoritesScreen(
             hostState = snackbarHost,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(
+                    start = 16.dp, end = 16.dp,
+                    bottom = glassNavOverlayBottomPadding(),
+                ),
         ) { data ->
             Snackbar(
                 snackbarData = data,

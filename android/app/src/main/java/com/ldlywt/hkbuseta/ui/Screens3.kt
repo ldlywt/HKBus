@@ -67,7 +67,10 @@ fun NoticeScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -209,6 +212,7 @@ fun PinnedEtasBar(
     vm: MainViewModel,
     db: Repository.Database,
     lang: DataLanguage,
+    modifier: Modifier = Modifier,
     onOpenRoute: (RouteEntry, String, Int) -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -225,11 +229,15 @@ fun PinnedEtasBar(
         }
     }
 
+    // Floating card above the glass capsule (the caller pads its bottom
+    // by glassNavOverlayBottomPadding), not a full-width strip.
     Column(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .background(palette.card)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.card.copy(alpha = 0.96f))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
             Modifier.fillMaxWidth(),

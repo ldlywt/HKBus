@@ -81,6 +81,15 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
+    // Haze: backdrop blur for the liquid-glass bottom nav. Pinned to
+    // 1.1.1 on purpose: it is built against Kotlin 2.0.21 / Compose
+    // 1.7.5, matching this project's toolchain, and its AAR is ~95 KB.
+    // Current Haze (2.x) needs Compose 1.13 / Kotlin 2.4 and a ~456 KB
+    // AAR, which would force a full toolchain upgrade for one capsule.
+    // API 32+ gets real RenderEffect blur; API 26-31 a translucent
+    // scrim fallback. minSdk of the library is 21.
+    implementation("dev.chrisbanes.haze:haze:1.1.1")
+
     // MapLibre (same map engine as the web version). No Firebase, no
     // ads/analytics. Tiles come from OpenFreeMap (OpenStreetMap data).
     implementation("org.maplibre.gl:android-sdk:11.8.0")

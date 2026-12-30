@@ -73,7 +73,10 @@ fun DonateScreen(onBack: () -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         item {
             Row(

@@ -136,7 +136,10 @@ fun PlanScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         item {
             AppCard(modifier = Modifier.fillMaxWidth()) {
@@ -750,7 +753,10 @@ fun SettingsScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(
+            start = 16.dp, end = 16.dp, top = 6.dp,
+            bottom = glassNavBottomContentPadding(),
+        ),
     ) {
         item {
             // Header with back button: Settings is opened from the gear

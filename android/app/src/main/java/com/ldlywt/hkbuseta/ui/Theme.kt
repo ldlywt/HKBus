@@ -152,13 +152,17 @@ fun HkBusEtaTheme(
                 (palette.bg.green * 255).toInt(),
                 (palette.bg.blue * 255).toInt(),
             )
+            // Fully transparent: the floating glass capsule sits above
+            // the navigation-bar inset and page content shows through
+            // the gesture / three-button area underneath it. Icon
+            // appearance still follows the in-app dark mode below.
             @Suppress("DEPRECATION")
-            window.navigationBarColor = android.graphics.Color.argb(
-                255,
-                (palette.card.red * 255).toInt(),
-                (palette.card.green * 255).toInt(),
-                (palette.card.blue * 255).toInt(),
-            )
+            window.navigationBarColor = android.graphics.Color.TRANSPARENT
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                // No system contrast scrim behind the gesture bar; the
+                // glass capsule provides its own contrast.
+                window.isNavigationBarContrastEnforced = false
+            }
             val controller = WindowCompat.getInsetsController(window, view)
             controller.isAppearanceLightStatusBars = !dark
             controller.isAppearanceLightNavigationBars = !dark
