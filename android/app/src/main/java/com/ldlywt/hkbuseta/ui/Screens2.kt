@@ -590,6 +590,7 @@ fun SettingsScreen(
     onOpenNotices: () -> Unit = {},
     onOpenEmotion: () -> Unit = {},
     onOpenCollections: () -> Unit = {},
+    onOpenDonate: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val settings by vm.settings.collectAsState()
@@ -897,6 +898,46 @@ fun SettingsScreen(
             if (message != null) {
                 Spacer(Modifier.height(12.dp))
                 Text(message!!, color = palette.accent, fontSize = 13.sp)
+            }
+            SectionTitle(stringResource(R.string.donate_title))
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenDonate() }
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(palette.accentSoft),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            AppIcons.Star,
+                            contentDescription = null,
+                            tint = palette.accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.donate_title),
+                            color = palette.ink,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            stringResource(R.string.donate_entry_sub),
+                            color = palette.sub,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    Text("›", color = palette.sub, fontSize = 18.sp)
+                }
             }
             SectionTitle(stringResource(R.string.about))
             AppCard(modifier = Modifier.fillMaxWidth()) {

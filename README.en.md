@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Android-minSdk%2026-3DDC84?logo=android&logoColor=white" alt="Android">
 </p>
 
-<p align="center"><a href="README.md">简体中文</a></p>
+<p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 
 **HKBus** is a free, ad-free Hong Kong public transport arrival app for Android. It re-implements the React web app [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta) as a native Android app with Kotlin + Jetpack Compose — same features, native implementation. Live ETA for buses (KMB, LWB, Citybus, NLB, MTR Bus), green minibuses, Light Rail, MTR and ferries (Sun Ferry, Hong Kong &amp; Kowloon Ferry, Fortune Ferry): open it and see how many minutes until the next departure.
 
@@ -80,8 +80,17 @@ cd android && gradle wrapper --gradle-version 8.9
 
 Data remains the property of its providers; this project only displays it for lookup.
 
-## Licence &amp; attribution
+## Support the author
 
-This project is a fork of the open-source [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta), initiated by chunlaw, with contributors including LOOHP, chakflying, chengkeith, cswbrian, evnchn, hk-ng, kkoyung, lifehome, louiscklaw, lzwn128, sdip15fa, skpracta, thomassth and maruk0chan.
+HKBus is free, has no ads, and every feature stays free. If it helps your daily trips, you can buy the author a coffee — completely voluntary, and thank you either way.
+
+- **Ko-fi**: [ko-fi.com/ldlywt](https://ko-fi.com/ldlywt)
+- **WeChat Pay**: scan the QR code below, any amount
+
+<img src="docs/images/wechat-pay.svg" alt="WeChat Pay QR code" width="220" />
+
+## Acknowledgements
+
+Thanks to chunlaw, author of the open-source project [hkbus/hk-independent-bus-eta](https://github.com/hkbus/hk-independent-bus-eta), and to all its contributors (including LOOHP, chakflying, chengkeith, cswbrian, evnchn, hk-ng, kkoyung, lifehome, louiscklaw, lzwn128, sdip15fa, skpracta, thomassth and maruk0chan). This project is a fork of that project, with its features re-implemented in Jetpack Compose.
 
 Changes in this repository (the HKBus Android app, UI redesign, Simplified Chinese support) are by ldlywt. The whole project remains open source under **GPL-3.0** — see [LICENSE](LICENSE). Please follow the licence and keep the original attribution when using or redistributing. This is not an official release of the original project; the app icon is drawn from scratch and does not use the original logo.

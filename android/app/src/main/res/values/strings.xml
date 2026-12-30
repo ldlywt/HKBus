@@ -182,4 +182,16 @@
     <string name="fav_lines_empty">No saved lines yet. Star a route or departure to add it here.</string>
     <string name="fav_add_stop">Find a stop</string>
     <string name="fav_add_line">Find a route</string>
+    <string name="donate_title">Support the author</string>
+    <string name="donate_entry_sub">Ko-fi / WeChat Pay · completely voluntary</string>
+    <string name="donate_body">HKBus is free, has no ads, and every feature stays free. If it helps your daily trips, you can buy the author a coffee — completely voluntary, and thank you either way.</string>
+    <string name="donate_kofi">Ko-fi</string>
+    <string name="donate_kofi_sub">Support via Ko-fi, one-off or monthly</string>
+    <string name="donate_open">Open</string>
+    <string name="donate_wechat">WeChat Pay</string>
+    <string name="donate_wechat_hint">Long-press the QR code to save it, then scan it in WeChat to tip any amount.</string>
+    <string name="donate_save_qr">Save QR code</string>
+    <string name="donate_saved">QR code saved to Pictures/HKBus</string>
+    <string name="donate_save_failed">Could not save — take a screenshot and scan it in WeChat instead</string>
+    <string name="donate_thanks">Thank you for riding with HKBus ❤</string>
 </resources>

@@ -182,4 +182,16 @@
     <string name="fav_lines_empty">还没有收藏的线路，在路线页点星标添加</string>
     <string name="fav_add_stop">去添加车站</string>
     <string name="fav_add_line">去添加线路</string>
+    <string name="donate_title">支持作者</string>
+    <string name="donate_entry_sub">Ko-fi / 微信收款 · 完全自愿</string>
+    <string name="donate_body">HKBus 免费、无广告，所有功能都免费开放。如果它帮到了你的日常出行，可以请作者喝杯咖啡——完全自愿，无论如何都感谢你使用。</string>
+    <string name="donate_kofi">Ko-fi</string>
+    <string name="donate_kofi_sub">通过 Ko-fi 支持，可单次也可按月</string>
+    <string name="donate_open">打开</string>
+    <string name="donate_wechat">微信收款</string>
+    <string name="donate_wechat_hint">长按收款码保存到相册，再用微信扫一扫，金额随意。</string>
+    <string name="donate_save_qr">保存收款码</string>
+    <string name="donate_saved">收款码已保存到 Pictures/HKBus</string>
+    <string name="donate_save_failed">保存失败，可以截图后用微信扫一扫</string>
+    <string name="donate_thanks">感谢你使用 HKBus ❤</string>
 </resources>

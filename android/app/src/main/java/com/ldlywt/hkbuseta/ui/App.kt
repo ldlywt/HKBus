@@ -80,6 +80,7 @@ sealed interface Destination {
     data object Emotion : Destination
     data object Collections : Destination
     data object Settings : Destination
+    data object Donate : Destination
 }
 
 @Composable
@@ -269,6 +270,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             destPage == "emotion" -> Destination.Emotion
                             destPage == "collections" -> Destination.Collections
                             destPage == "settings" -> Destination.Settings
+                            destPage == "donate" -> Destination.Donate
                             else -> null
                         }
                         val destinationSlidePx =
@@ -340,6 +342,10 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onOpenNotices = { destPage = "notice" },
                                     onOpenEmotion = { destPage = "emotion" },
                                     onOpenCollections = { destPage = "collections" },
+                                    onOpenDonate = { destPage = "donate" },
+                                )
+                                Destination.Donate -> DonateScreen(
+                                    onBack = { destPage = "settings" },
                                 )
                                 Destination.Collections -> CollectionsScreen(
                                     vm = vm,
