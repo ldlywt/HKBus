@@ -697,7 +697,7 @@ fun SettingsScreen(
     onLanguageChanged: () -> Unit,
     onBack: () -> Unit = {},
     onOpenNotices: () -> Unit = {},
-    onOpenDonate: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
 ) {
     val palette = LocalPalette.current
     val settings by vm.settings.collectAsState()
@@ -902,96 +902,13 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(message!!, color = palette.accent, fontSize = 13.sp)
             }
-            SectionTitle(stringResource(R.string.donate_title))
-            AppCard(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenDonate() }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(palette.accentSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            AppIcons.Star,
-                            contentDescription = null,
-                            tint = palette.accent,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            stringResource(R.string.donate_title),
-                            color = palette.ink,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            stringResource(R.string.donate_entry_sub),
-                            color = palette.sub,
-                            fontSize = 12.sp,
-                        )
-                    }
-                    Text("›", color = palette.sub, fontSize = 18.sp)
-                }
-            }
             Spacer(Modifier.height(16.dp))
             AppCard(modifier = Modifier.fillMaxWidth()) {
-                Column {
-                    SettingActionRow(
-                        title = stringResource(R.string.feedback),
-                        subtitle = "github.com/ldlywt/HkBus/issues",
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/ldlywt/HkBus/issues"),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.privacy_policy),
-                        subtitle = stringResource(R.string.privacy_policy_sub),
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse(
-                                            "https://github.com/ldlywt/HKBus/blob/master/docs/privacy-policy.md",
-                                        ),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                    DividerLine()
-                    SettingActionRow(
-                        title = stringResource(R.string.github_repo),
-                        subtitle = "github.com/ldlywt/HkBus",
-                        onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Intent.ACTION_VIEW,
-                                        Uri.parse("https://github.com/ldlywt/HkBus"),
-                                    ),
-                                )
-                            }
-                        },
-                    )
-                }
+                SettingActionRow(
+                    title = stringResource(R.string.about_title),
+                    subtitle = stringResource(R.string.about_entry_sub),
+                    onClick = onOpenAbout,
+                )
             }
             Spacer(Modifier.height(24.dp))
         }

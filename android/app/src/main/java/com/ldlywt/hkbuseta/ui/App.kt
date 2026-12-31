@@ -119,6 +119,7 @@ sealed interface Destination {
     data object Notice : Destination
     data object Settings : Destination
     data object Donate : Destination
+    data object About : Destination
 }
 
 @Composable
@@ -217,7 +218,15 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
 
         BackHandler(
             enabled = destRouteKey != null || destStopId != null || destPage != null,
-        ) { clearDestination() }
+        ) {
+            // About/Donate are stacked on Settings; step back one level
+            // instead of dropping straight to the tab underneath.
+            when (destPage) {
+                "donate" -> destPage = "about"
+                "about" -> destPage = "settings"
+                else -> clearDestination()
+            }
+        }
 
         // The glass capsule floats over the content (see BottomNav), so
         // the page column is the Haze blur source and the capsule is an
@@ -303,6 +312,7 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                             destPage == "notice" -> Destination.Notice
                             destPage == "settings" -> Destination.Settings
                             destPage == "donate" -> Destination.Donate
+                            destPage == "about" -> Destination.About
                             else -> null
                         }
                         val destinationSlidePx =
@@ -388,10 +398,14 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                     onLanguageChanged,
                                     onBack = { clearDestination() },
                                     onOpenNotices = { destPage = "notice" },
+                                    onOpenAbout = { destPage = "about" },
+                                )
+                                Destination.About -> AboutScreen(
+                                    onBack = { destPage = "settings" },
                                     onOpenDonate = { destPage = "donate" },
                                 )
                                 Destination.Donate -> DonateScreen(
-                                    onBack = { destPage = "settings" },
+                                    onBack = { destPage = "about" },
                                 )
                                     is Tab -> when (target) {
                                     Tab.HOME -> HomeScreen(

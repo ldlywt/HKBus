@@ -200,4 +200,18 @@
     <string name="github_repo">GitHub repository</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="privacy_policy_sub">No data collected · location stays on your phone</string>
+    <string name="about_title">About</string>
+    <string name="about_slogan">Hong Kong bus arrivals, live</string>
+    <string name="about_release">Release</string>
+    <string name="about_update">Software update</string>
+    <string name="about_update_sub">Check for the latest version on GitHub</string>
+    <string name="about_build_info">Build info</string>
+    <string name="about_version">Version</string>
+    <string name="about_project">Project</string>
+    <string name="about_source">Source code</string>
+    <string name="about_feedback_sub">Report problems or suggest ideas on GitHub</string>
+    <string name="about_license">Open-source license</string>
+    <string name="about_fork_note">Forked from hkbus/hk-independent-bus-eta and rebuilt with Jetpack Compose. Free and open source under GPL-3.0.</string>
+    <string name="about_footer">HKBus · GPLv3 · Free &amp; open source</string>
+    <string name="about_entry_sub">Version, source code, privacy and support</string>
 </resources>

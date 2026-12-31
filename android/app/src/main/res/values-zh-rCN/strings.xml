@@ -200,4 +200,18 @@
     <string name="github_repo">GitHub 仓库</string>
     <string name="privacy_policy">隐私政策</string>
     <string name="privacy_policy_sub">不收集数据 · 定位只留在本机</string>
+    <string name="about_title">关于</string>
+    <string name="about_slogan">香港巴士实时到站</string>
+    <string name="about_release">正式版</string>
+    <string name="about_update">软件更新</string>
+    <string name="about_update_sub">在 GitHub 查看最新版本</string>
+    <string name="about_build_info">构建信息</string>
+    <string name="about_version">版本</string>
+    <string name="about_project">项目</string>
+    <string name="about_source">源代码</string>
+    <string name="about_feedback_sub">在 GitHub 提交问题或建议</string>
+    <string name="about_license">开源许可</string>
+    <string name="about_fork_note">Fork 自 hkbus/hk-independent-bus-eta，用 Jetpack Compose 重写。免费开源，GPL-3.0 许可。</string>
+    <string name="about_footer">HKBus · GPLv3 · 免费开源</string>
+    <string name="about_entry_sub">版本、源代码、隐私与支持作者</string>
 </resources>
