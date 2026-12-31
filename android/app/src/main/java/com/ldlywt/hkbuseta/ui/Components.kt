@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -203,12 +204,63 @@ fun etaLabelFor(
 }
 
 /**
- * Compact route row (~78dp, fixed height) used on home (recommended /
+ * Compact "following departures" label: "其后 16/26 分钟" /
+ * "Then 16/26 min" / "Then 17:50/18:00". The unit is written once
+ * so the whole label fits one sub line without ellipsis truncation
+ * (the old "其后 16 分钟 · 26 分钟" overflowed the favorite row).
+ * MIXED format shows minutes only; the first bus clock time is
+ * already under the big ETA number. Null when there is no
+ * following departure with a time.
+ */
+@Composable
+fun followingLabel(
+    followingEtas: List<com.ldlywt.hkbuseta.data.EtaEntry>,
+    minutesList: List<Int?>,
+    format: EtaFormat,
+    annotateScheduled: Boolean = false,
+    lang: DataLanguage,
+): String? {
+    val tokens = followingEtas.zip(minutesList).mapNotNull { (eta, minutes) ->
+        val token = when (format) {
+            EtaFormat.EXACT ->
+                eta.etaMillis?.let { etaClockLabel(it) }
+            else -> when {
+                minutes == null -> null
+                minutes <= 0 -> stringResource(R.string.arriving)
+                else -> minutes.toString()
+            }
+        } ?: return@mapNotNull null
+        val remark = eta.remark(lang)
+        if (annotateScheduled &&
+            (remark.contains("預定") || remark.contains("Scheduled"))
+        ) {
+            "$token *"
+        } else {
+            token
+        }
+    }
+    if (tokens.isEmpty()) return null
+    val joined = tokens.joinToString("/")
+    val withUnit = if (format != EtaFormat.EXACT &&
+        tokens.any { it.first().isDigit() }
+    ) {
+        "$joined ${stringResource(R.string.min_unit)}"
+    } else {
+        joined
+    }
+    return stringResource(R.string.fav_following, withUnit)
+}
+
+/**
+ * Compact route row (min 78dp, grows only for long stop names) used
+ * on home (recommended /
  * nearby), search results, stop detail and plan results: route badge,
- * destination (+ scheduled remark / recommend reason), one wrapping
- * sub line (operator · boarding stop · fare · following departures),
- * big ETA minutes + clock time on the right. The height never depends
- * on whether ETAs have loaded, so refreshes cannot push rows around.
+ * destination (+ scheduled remark / recommend reason), a static sub
+ * line (operator · boarding stop · fare, wraps in full, never
+ * ellipsized) and a reserved following-departures line, big ETA
+ * minutes + clock time on the right. Everything that can change on
+ * refresh lives in the reserved line, so ETAs loading cannot push
+ * rows around; only a long (static) stop name makes a row taller.
  */
 @Composable
 fun RouteCard(
@@ -233,7 +285,7 @@ fun RouteCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
-            .height(78.dp),
+            .heightIn(min = 78.dp),
         onClick = onClick,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(
             horizontal = 12.dp, vertical = 9.dp,
@@ -303,19 +355,10 @@ fun RouteCard(
                         }
                     }
                 }
-                // Following departures ride in the sub line instead of
-                // a separate chips row; two lines are always reserved
-                // so a long stop name wraps in full and the row height
-                // stays put while ETAs load.
-                val following = etas.drop(1).take(2).map { eta ->
-                    etaLabelFor(
-                        eta.etaMillis,
-                        rememberMinutesUntil(eta.etaMillis),
-                        etaFormat,
-                        annotateScheduled,
-                        eta.remark(lang),
-                    )
-                }
+                // Static sub line (operator · stop · fare): known
+                // before ETAs load, wraps in full with no ellipsis
+                // so long stop names are never truncated. Only this
+                // static content can make the row taller.
                 val subParts = buildList {
                     add(companyNames(route))
                     if (!stopName.isNullOrBlank()) add(stopName)
@@ -326,14 +369,6 @@ fun RouteCard(
                     )
                     if (fareParts.isNotEmpty()) {
                         add(fareParts.joinToString(", "))
-                    }
-                    if (following.isNotEmpty()) {
-                        add(
-                            stringResource(
-                                R.string.fav_following,
-                                following.joinToString(" · "),
-                            ),
-                        )
                     }
                 }
                 Row(
@@ -348,13 +383,34 @@ fun RouteCard(
                     Text(
                         subParts.joinToString(" · "),
                         color = palette.sub,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         lineHeight = 15.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.height(30.dp),
+                        maxLines = 3,
                     )
                 }
+                // Following departures on their own reserved line
+                // (blank until ETAs load, compact "16/26 分钟"
+                // format): always fully visible, and the reserved
+                // height means loading never changes the row height.
+                val followingEtas = etas.drop(1).take(2)
+                val following = followingLabel(
+                    followingEtas,
+                    followingEtas.map { rememberMinutesUntil(it.etaMillis) },
+                    etaFormat,
+                    annotateScheduled,
+                    lang,
+                )
+                Text(
+                    following.orEmpty(),
+                    color = palette.sub,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .padding(start = 14.dp, top = 1.dp)
+                        .height(15.dp),
+                )
             }
             Spacer(Modifier.width(8.dp))
             Column(

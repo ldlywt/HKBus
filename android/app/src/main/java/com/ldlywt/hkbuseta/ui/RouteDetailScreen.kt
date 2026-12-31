@@ -1305,13 +1305,13 @@ private fun StopRowCard(
                         stopName,
                         color = nameColor,
                         fontSize = 14.sp,
+                        lineHeight = 18.sp,
                         fontWeight = if (isCurrent) {
                             FontWeight.Bold
                         } else {
                             FontWeight.Normal
                         },
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 2,
                     )
                     val subParts = buildList {
                         if (isCurrent) add(stringResource(R.string.detail_current_stop))
@@ -1324,8 +1324,8 @@ private fun StopRowCard(
                             subParts.joinToString(" · "),
                             color = palette.sub,
                             fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            lineHeight = 15.sp,
+                            maxLines = 2,
                             modifier = Modifier.padding(top = 2.dp),
                         )
                     }

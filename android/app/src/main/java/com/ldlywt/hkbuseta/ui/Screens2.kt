@@ -384,8 +384,8 @@ private fun PlanCard(
                         "⇄ ${leg.onStop.displayName(lang)}",
                         color = palette.sub,
                         fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 6.dp),
@@ -410,8 +410,8 @@ private fun PlanCard(
                             leg.offStop.displayName(lang),
                         color = palette.sub,
                         fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
                     )
                     Spacer(Modifier.height(2.dp))
                     Text(
@@ -422,8 +422,8 @@ private fun PlanCard(
                             ) + (leg.fare?.let { " · $$it" } ?: ""),
                         color = palette.sub,
                         fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 16.sp,
+                        maxLines = 2,
                     )
                 }
             }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -533,7 +534,7 @@ private fun FavDirectionRow(
                 .fillMaxWidth()
                 .background(palette.card)
                 .pressScaleClickable { onClick() }
-                .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = 6.dp, top = 9.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -610,48 +611,51 @@ private fun FavDirectionRow(
                         color = palette.sub,
                         fontSize = 12.sp,
                         lineHeight = 15.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = 3,
                     )
                 }
-                val following = etas.drop(1).take(2).map { eta ->
-                    etaLabelFor(
-                        eta.etaMillis,
-                        eta.etaMillis?.let { ((it - now) / 60_000L).toInt() },
-                        etaFormat,
-                        annotateScheduled,
-                        eta.remark(lang),
-                    )
-                }
+                // Operator · fare are static; following departures
+                // use the compact "其后 16/26 分钟" label so the
+                // whole line fits without ellipsis truncation (the
+                // old "其后 16 分钟 · 26 分钟" overflowed this row,
+                // squeezed by the star and ETA column). The line
+                // height is reserved either way, so ETAs loading
+                // never changes the row height; in the rare case a
+                // long joint-operator name still wraps, it wraps in
+                // full instead of truncating.
+                val followingEtas = etas.drop(1).take(2)
+                val following = followingLabel(
+                    followingEtas,
+                    followingEtas.map { eta ->
+                        eta.etaMillis?.let { ((it - now) / 60_000L).toInt() }
+                    },
+                    etaFormat,
+                    annotateScheduled,
+                    lang,
+                )
                 val subParts = buildList {
                     add(companyNames(row.route))
                     // Fare boarding at this stop (fares are per-stop).
                     row.route.fareAt(row.seq)?.let { add("$$it") }
-                    if (following.isNotEmpty()) {
-                        add(
-                            stringResource(
-                                R.string.fav_following,
-                                following.joinToString(" · "),
-                            ),
-                        )
-                    }
+                    following?.let { add(it) }
                 }
-                // Fixed-height line (blank parts never appear) so the
-                // row height is stable while ETAs load.
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalAlignment = Alignment.Top,
                     modifier = Modifier
                         .padding(top = 2.dp)
-                        .height(15.dp),
+                        .heightIn(min = 15.dp),
                 ) {
-                    CompanyDot(row.co)
+                    CompanyDot(
+                        row.co,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         subParts.joinToString(" · "),
                         color = palette.sub,
                         fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
                     )
                 }
             }

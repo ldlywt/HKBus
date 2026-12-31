@@ -1124,9 +1124,9 @@ fun StopRow(
                     stop.displayName(lang),
                     color = palette.ink,
                     fontSize = 15.sp,
+                    lineHeight = 19.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 2,
                 )
                 Text(
                     stringResource(R.string.routes_count, routeCount),
