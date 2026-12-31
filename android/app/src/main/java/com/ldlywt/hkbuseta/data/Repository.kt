@@ -774,7 +774,8 @@ class Repository(context: Context) {
     // --------------------------------------------------------------- extras
 
     /** HKO weather warnings currently in force (warnsum). */
-    suspend fun fetchWeatherWarnings(language: DataLanguage): List<WeatherWarning> {
+    /** Null on fetch failure, so callers can keep the previous list. */
+    suspend fun fetchWeatherWarnings(language: DataLanguage): List<WeatherWarning>? {
         val lang = when (language) {
             DataLanguage.ENGLISH -> "en"
             DataLanguage.SIMPLIFIED -> "sc"
@@ -784,11 +785,11 @@ class Repository(context: Context) {
             Network.weather.warnings(language = lang).values
                 .filter { it.actionCode != "CANCEL" }
                 .map { WeatherWarning(it.code, it.name, it.issueTime) }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
     /** App notices from notice.hkbus.app (same source as web NoticeCard). */
-    suspend fun fetchAppNotices(language: DataLanguage): List<NoticeItem> =
+    suspend fun fetchAppNotices(language: DataLanguage): List<NoticeItem>? =
         runCatching {
             val text = Network.generic.getText("https://notice.hkbus.app/notices.json")
                 .string()
@@ -819,17 +820,17 @@ class Repository(context: Context) {
                     url = link,
                 )
             }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
 
     /** Special traffic news from the Transport Department (XML). */
-    suspend fun fetchTrafficNews(language: DataLanguage): List<NoticeItem> =
+    suspend fun fetchTrafficNews(language: DataLanguage): List<NoticeItem>? =
         runCatching {
             val langPath = if (language == DataLanguage.ENGLISH) "en" else "tc"
             val xml = Network.generic.getText(
                 "https://resource.data.one.gov.hk/td/$langPath/specialtrafficnews.xml",
             ).string()
             parseTrafficNewsXml(xml, language)
-        }.getOrDefault(emptyList())
+        }.getOrNull()
 
     private fun parseTrafficNewsXml(
         xml: String,

@@ -82,12 +82,12 @@ import dev.chrisbanes.haze.haze
 import dev.chrisbanes.haze.hazeChild
 import kotlinx.coroutines.launch
 
-// Bottom navigation order from the confirmed design: Home, Favorites,
-// Search, Stops, Plan. Settings lives behind the gear at the top-right
-// of the home top bar, not in the bottom nav.
+// Bottom navigation: Home, Search, Stops, Plan. Favorite buses live
+// on the home tab (below the notices); there is no favorites tab.
+// Settings lives behind the gear at the top-right of the home top
+// bar, not in the bottom nav.
 enum class Tab(val labelRes: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, AppIcons.Home),
-    FAVORITES(R.string.tab_favorites, AppIcons.StarOutline),
     SEARCH(R.string.tab_search, AppIcons.Search),
     STOPS(R.string.tab_stops, AppIcons.Pin),
     PLAN(R.string.tab_plan, AppIcons.Plan),
@@ -422,15 +422,6 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                                         onOpenStop = { destStopId = it.id; destRouteKey = null },
                                         onOpenNotices = { destPage = "notice" },
                                     )
-                                    Tab.FAVORITES -> FavoritesScreen(
-                                        vm = vm,
-                                        db = db,
-                                        lang = lang,
-                                        onOpenRoute = openRoute,
-                                        onOpenStop = { destStopId = it.id; destRouteKey = null },
-                                            onGoStops = { tabName = Tab.STOPS.name },
-                                        onGoSearch = { tabName = Tab.SEARCH.name },
-                                    )
                                     Tab.SEARCH -> SearchScreen(vm, db, lang, openRoute)
                                     Tab.STOPS -> StopsScreen(
                                         db = db,
@@ -553,7 +544,7 @@ private fun TopBar(onSettings: () -> Unit) {
 }
 
 /**
- * Liquid-glass floating capsule bottom nav (confirmed design): five
+ * Liquid-glass floating capsule bottom nav (confirmed design): four
  * icon-only tabs, no labels (the tab strings stay as the icons'
  * contentDescriptions for accessibility), a soft accent indicator that
  * springs between tabs, translucent frosted glass over the scrolling

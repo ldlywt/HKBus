@@ -24,6 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -196,18 +199,27 @@ fun HomeScreen(
     val etaCache by vm.etaCache.collectAsState()
     val sortByTime by vm.nearbySortByTime.collectAsState()
 
+    // Bucket the position to a ~50 m grid: a fresh fix a few metres
+    // from the last one (tab switch / resume auto-refresh) must not
+    // recompute the whole nearby set and reshuffle the cards.
+    val latBucket = location?.let { (it.latitude * 2000).toInt() }
+    val lngBucket = location?.let { (it.longitude * 2000).toInt() }
     val nearbyGrouped = remember(
-        db, location, settings.searchRange, settings.isRouteFilter,
+        db, latBucket, lngBucket, settings.searchRange, settings.isRouteFilter,
     ) {
         location?.let {
             nearbyRoutesGrouped(db, it, settings.searchRange, settings.isRouteFilter)
         } ?: emptyMap()
     }
     // Fastest bus first (default) or nearest stop first, per group.
+    // The order is frozen when the nearby set or sort mode changes:
+    // etaCache is read only for that snapshot and is deliberately not
+    // a remember key. Re-sorting on every arriving ETA (with item
+    // placement animation) made the cards slide up and down on each
+    // refresh; now ETA numbers update in place and cards stay put.
     // Routes with no live ETA yet / no service sort behind timed ones,
-    // then by distance. Keys are stable and items animate, so the list
-    // glides into order as ETAs land instead of jumping.
-    val displayGrouped = remember(nearbyGrouped, etaCache, sortByTime) {
+    // then by distance.
+    val displayGrouped = remember(nearbyGrouped, sortByTime) {
         if (!sortByTime) {
             nearbyGrouped.mapValues { (_, routes) ->
                 routes.sortedBy { it.distanceMeters }
@@ -251,6 +263,68 @@ fun HomeScreen(
             batch.forEach { vm.requestEta(it.route, it.co, it.seq) }
         }
     }
+    val favSnackbarHost = remember { SnackbarHostState() }
+    val favoriteBuses = rememberFavoriteBuses(vm, db, lang, favSnackbarHost)
+
+    // Frequently searched buses pinned to the top of the nearby
+    // section. Ranking: search-open count first, recent-search order
+    // as tie-break / cold-start seed (history entries that are route
+    // numbers), top 5 route numbers. A frequent bus that is already
+    // in the favorites section above (same line + direction) is
+    // filtered out of the nearby section entirely instead of showing
+    // twice. The pinned set and order are frozen with the nearby set:
+    // ETA refreshes only update numbers, never re-pin or re-sort.
+    val searchHistory by vm.searchHistory.collectAsState()
+    val searchCounts by vm.routeSearchCounts.collectAsState()
+    val frequentRouteNumbers = remember(searchHistory, searchCounts) {
+        val historyRank = searchHistory
+            .map { it.uppercase() }
+            .withIndex()
+            .associate { (index, value) -> value to index }
+        val counted = searchCounts.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Int>> { it.value }
+                    .thenBy { historyRank[it.key] ?: Int.MAX_VALUE },
+            )
+            .map { it.key }
+        (counted + searchHistory.map { it.uppercase() })
+            .distinct()
+            .take(5)
+    }
+    val (pinnedFrequent, remainingGrouped) = remember(
+        displayGrouped, frequentRouteNumbers, favoriteBuses.favoriteRouteKeys,
+    ) {
+        if (frequentRouteNumbers.isEmpty()) {
+            emptyList<NearbyRoute>() to displayGrouped
+        } else {
+            val rank = frequentRouteNumbers.withIndex()
+                .associate { (index, value) -> value to index }
+            val candidates = displayGrouped.values.flatten()
+                .filter { it.route.route.uppercase() in rank }
+                .sortedWith(
+                    compareBy(
+                        { rank[it.route.route.uppercase()] ?: Int.MAX_VALUE },
+                        { it.distanceMeters },
+                    ),
+                )
+                .distinctBy { it.route.key }
+            val duplicates = candidates.filter {
+                it.route.key in favoriteBuses.favoriteRouteKeys
+            }
+            val pinned = candidates
+                .filter { it.route.key !in favoriteBuses.favoriteRouteKeys }
+                .take(5)
+            val removed = (pinned + duplicates)
+                .map { Triple(it.route.key, it.co, it.seq) }
+                .toSet()
+            val remaining = displayGrouped.mapValues { (_, routes) ->
+                routes.filterNot {
+                    Triple(it.route.key, it.co, it.seq) in removed
+                }
+            }.filterValues { it.isNotEmpty() }
+            pinned to remaining
+        }
+    }
     var showCustomRange by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -258,6 +332,7 @@ fun HomeScreen(
     val locationFailedText = stringResource(R.string.location_failed)
     val locationOffText = stringResource(R.string.location_providers_off)
 
+    Box(Modifier.fillMaxSize()) {
     ThemedPullToRefreshBox(
         isRefreshing = refreshing,
         onRefresh = {
@@ -306,7 +381,8 @@ fun HomeScreen(
                         vm.refreshEtasAndWait(
                             targets.sortedBy { it.distanceMeters }
                                 .take(NEARBY_ETA_FETCH_CAP)
-                                .map { Triple(it.route, it.co, it.seq) },
+                                .map { Triple(it.route, it.co, it.seq) } +
+                                favoriteBuses.refreshTargets,
                         )
                     } finally {
                         refreshing = false
@@ -382,6 +458,18 @@ fun HomeScreen(
                 Spacer(Modifier.height(6.dp))
             }
         }
+        // Favorite buses: below the notices, above nearby. Renders
+        // nothing when the user has no favorites.
+        favoriteBusesItems(
+            state = favoriteBuses,
+            lang = lang,
+            location = location,
+            etaFormat = settings.etaFormat,
+            annotateScheduled = settings.annotateScheduled,
+            platformMode = settings.platformMode,
+            onOpenRoute = onOpenRoute,
+            onOpenStop = onOpenStop,
+        )
         item {
             SectionTitle(stringResource(R.string.settings_range))
             Row(
@@ -478,7 +566,32 @@ fun HomeScreen(
                 Spacer(Modifier.height(4.dp))
             }
         }
-        displayGrouped.forEach { (type, routes) ->
+        if (pinnedFrequent.isNotEmpty()) {
+            item(key = "frequent-header") {
+                SectionTitle(stringResource(R.string.frequent_title))
+            }
+            itemsIndexed(
+                pinnedFrequent,
+                key = { _, it -> "freq-${it.route.key}-${it.co}-${it.seq}" },
+            ) { _, item ->
+                RouteCard(
+                    route = item.route,
+                    lang = lang,
+                    etaState = etaCache[
+                        vm.etaKey(item.route, item.co, item.seq)
+                    ],
+                    stopName = (db.stopById[item.stopId]
+                        ?.displayName(lang) ?: "") +
+                        " · " + distanceText(item.distanceMeters),
+                    onClick = { onOpenRoute(item.route, item.co, item.seq) },
+                    etaFormat = settings.etaFormat,
+                    annotateScheduled = settings.annotateScheduled,
+                    platformMode = settings.platformMode,
+                    seq = item.seq,
+                )
+            }
+        }
+        remainingGrouped.forEach { (type, routes) ->
             item(key = "nearby-header-$type") {
                 SectionTitle(
                     stringResource(
@@ -496,12 +609,10 @@ fun HomeScreen(
             itemsIndexed(
                 routes,
                 key = { _, it -> "near-$type-${it.route.key}-${it.co}-${it.seq}" },
-            ) { index, item ->
-                // animateItem: when ETAs land and the time sort reorders
-                // the group, cards glide to their new slot.
-                Box(Modifier.animateItem()) {
-                    StaggerItem(index, group = "home-nearest") {
-                        RouteCard(
+            ) { _, item ->
+                // No placement/stagger animation here: cards must not
+                // move when ETAs refresh.
+                RouteCard(
                             route = item.route,
                             lang = lang,
                             etaState = etaCache[
@@ -515,12 +626,28 @@ fun HomeScreen(
                             annotateScheduled = settings.annotateScheduled,
                             platformMode = settings.platformMode,
                             seq = item.seq,
-                        )
-                    }
-                }
+                )
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+    }
+    SnackbarHost(
+        hostState = favSnackbarHost,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(
+                start = 16.dp, end = 16.dp,
+                bottom = glassNavOverlayBottomPadding(),
+            ),
+    ) { data ->
+        Snackbar(
+            snackbarData = data,
+            shape = RoundedCornerShape(14.dp),
+            containerColor = palette.ink,
+            contentColor = palette.bg,
+            actionContentColor = palette.accent,
+        )
     }
     }
     if (showCustomRange) {
@@ -734,6 +861,7 @@ fun SearchScreen(
                         stopName = route.origName(lang),
                         onClick = {
                             vm.addSearchHistory(query.ifBlank { route.route })
+                            vm.recordRouteSearch(route.route)
                             onOpenRoute(route, route.primaryCo, 0)
                         },
                         etaFormat = settings.etaFormat,
@@ -923,7 +1051,6 @@ fun StopRow(
     distanceMeters: Float?,
     onClick: () -> Unit,
     etaText: String? = null,
-    onUnfavorite: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     AppCard(
@@ -970,9 +1097,6 @@ fun StopRow(
                     fontSize = 12.sp,
                 )
             }
-            if (onUnfavorite != null) {
-                FavoriteStarButton(isFavorite = true, onToggle = onUnfavorite)
-            }
         }
     }
 }
@@ -989,7 +1113,6 @@ fun StopDetailScreen(
     val palette = LocalPalette.current
     val settings by vm.settings.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
-    val savedStops by vm.savedStops.collectAsState()
     val routes = remember(db, stop, settings.busSortOrder, settings.isRouteFilter) {
         routesAtStop(db, stop, settings.busSortOrder)
             .filter { !settings.isRouteFilter || db.runsToday(it.route) }
@@ -1023,31 +1146,6 @@ fun StopDetailScreen(
                         fontSize = 12.sp,
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(
-                            if (stop.id in savedStops) palette.accent else palette.card,
-                        )
-                        .clickable { vm.toggleSavedStop(stop.id) }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Text(
-                        stringResource(
-                            if (stop.id in savedStops) {
-                                R.string.saved_route
-                            } else {
-                                R.string.save_stop
-                            },
-                        ),
-                        color = if (stop.id in savedStops) Color.White else palette.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))

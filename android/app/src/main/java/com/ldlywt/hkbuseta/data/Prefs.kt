@@ -93,11 +93,15 @@ class Prefs(context: Context) {
 
     // ------------------------------------------------------- saved items
 
-    /** Saved (bookmarked) merged stop ids, in user order (web savedStops). */
-    var savedStops: List<String>
-        get() = decodeStringList(sp.getString("savedStops", null))
-        set(value) = sp.edit()
-            .putString("savedStops", Network.json.encodeToString(value)).apply()
+    /**
+     * Whole-stop favorites were removed (2026-12-31): drop the legacy
+     * savedStops / favHiddenRows data instead of migrating it.
+     */
+    fun clearLegacyFavoriteStops() {
+        if (sp.contains("savedStops") || sp.contains("favHiddenRows")) {
+            sp.edit().remove("savedStops").remove("favHiddenRows").apply()
+        }
+    }
 
     /**
      * Saved ETAs (web savedEtas),
@@ -114,7 +118,7 @@ class Prefs(context: Context) {
         set(value) = sp.edit()
             .putString("pinnedEtas", Network.json.encodeToString(value)).apply()
 
-    /** Favorites tab sort: true = by next ETA, false = by stop name. */
+    /** Home favorites sort: true = by next ETA, false = by stop name. */
     var favSortByTime: Boolean
         get() = sp.getBoolean("favSortByTime", true)
         set(value) = sp.edit().putBoolean("favSortByTime", value).apply()
@@ -124,22 +128,27 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("nearbySortByTime", true)
         set(value) = sp.edit().putBoolean("nearbySortByTime", value).apply()
 
-    /**
-     * Directions removed individually from a whole-stop favorite,
-     * "mergedStopId|routeKey". Cleared when the stop is unstarred so
-     * re-saving the stop shows every direction again.
-     */
-    var favHiddenRows: Set<String>
-        get() = decodeStringList(sp.getString("favHiddenRows", null)).toSet()
-        set(value) = sp.edit()
-            .putString("favHiddenRows", Network.json.encodeToString(value.toList()))
-            .apply()
-
     /** Recent route searches (web routeSearchHistory). */
     var routeSearchHistory: List<String>
         get() = decodeStringList(sp.getString("routeSearchHistory", null))
         set(value) = sp.edit()
             .putString("routeSearchHistory", Network.json.encodeToString(value)).apply()
+
+    /**
+     * How often each route number was opened from search, for the
+     * home "frequently searched" pinning. Route number -> count.
+     */
+    var routeSearchCounts: Map<String, Int>
+        get() {
+            val raw = sp.getString("routeSearchCounts", null)
+            if (raw.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                Network.json.decodeFromString<Map<String, Int>>(raw)
+            }.getOrDefault(emptyMap())
+        }
+        set(value) = sp.edit()
+            .putString("routeSearchCounts", Network.json.encodeToString(value))
+            .apply()
 
     private fun decodeStringList(raw: String?): List<String> {
         if (raw.isNullOrBlank()) return emptyList()

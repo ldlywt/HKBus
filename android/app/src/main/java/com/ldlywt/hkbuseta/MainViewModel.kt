@@ -106,9 +106,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _favorites = MutableStateFlow(prefs.favorites)
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
 
-    private val _savedStops = MutableStateFlow(prefs.savedStops)
-    val savedStops: StateFlow<List<String>> = _savedStops.asStateFlow()
-
     private val _savedEtas = MutableStateFlow(prefs.savedEtas)
     val savedEtas: StateFlow<List<String>> = _savedEtas.asStateFlow()
 
@@ -116,16 +113,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _pinnedEtas = MutableStateFlow(prefs.pinnedEtas)
     val pinnedEtas: StateFlow<List<String>> = _pinnedEtas.asStateFlow()
 
-    /** Favorites tab sort mode (true = by next ETA), persisted. */
+    /** Home favorites sort mode (true = by next ETA), persisted. */
     private val _favSortByTime = MutableStateFlow(prefs.favSortByTime)
     val favSortByTime: StateFlow<Boolean> = _favSortByTime.asStateFlow()
 
-    /** Directions hidden from whole-stop favorites, "stopId|routeKey". */
-    private val _favHiddenRows = MutableStateFlow(prefs.favHiddenRows)
-    val favHiddenRows: StateFlow<Set<String>> = _favHiddenRows.asStateFlow()
-
     private val _searchHistory = MutableStateFlow(prefs.routeSearchHistory)
     val searchHistory: StateFlow<List<String>> = _searchHistory.asStateFlow()
+
+    /** Route number -> times opened from search (home pinning). */
+    private val _routeSearchCounts = MutableStateFlow(prefs.routeSearchCounts)
+    val routeSearchCounts: StateFlow<Map<String, Int>> =
+        _routeSearchCounts.asStateFlow()
 
     /** ETA cache keyed by "routeKey|co|seq", entries expire after 60s. */
     private val _etaCache = MutableStateFlow<Map<String, EtaState>>(emptyMap())
@@ -156,6 +154,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val noticesLoading: StateFlow<Boolean> = _noticesLoading.asStateFlow()
 
     init {
+        // Whole-stop favorites are gone; discard their legacy data.
+        prefs.clearLegacyFavoriteStops()
         loadDatabase()
         refreshWeatherAndNotices()
         restartAutoRefresh()
@@ -226,9 +226,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _noticesLoading.value = true
             val lang = dataLanguage()
-            _weather.value = repository.fetchWeatherWarnings(lang)
-            _appNotices.value = repository.fetchAppNotices(lang)
-            _trafficNews.value = repository.fetchTrafficNews(lang)
+            // Null = fetch failed: keep the previous cards instead of
+            // blanking them and pushing the home list up and down.
+            repository.fetchWeatherWarnings(lang)?.let { _weather.value = it }
+            repository.fetchAppNotices(lang)?.let { _appNotices.value = it }
+            repository.fetchTrafficNews(lang)?.let { _trafficNews.value = it }
             _noticesLoading.value = false
         }
     }
@@ -324,23 +326,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _favorites.value = next
     }
 
-    fun toggleSavedStop(stopId: String) {
-        val next = _savedStops.value.toMutableList()
-        if (!next.remove(stopId)) next.add(stopId)
-        prefs.savedStops = next
-        _savedStops.value = next
-        clearHiddenRows(stopId)
-    }
-
-    /** Drop individually-hidden directions of a stop (fresh start). */
-    private fun clearHiddenRows(stopId: String) {
-        val next = _favHiddenRows.value.filterNot { it.startsWith("$stopId|") }.toSet()
-        if (next != _favHiddenRows.value) {
-            prefs.favHiddenRows = next
-            _favHiddenRows.value = next
-        }
-    }
-
     fun setFavSortByTime(value: Boolean) {
         prefs.favSortByTime = value
         _favSortByTime.value = value
@@ -356,24 +341,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * Apply a whole favorites snapshot at once. The favorites tab uses
-     * this for removals and for snackbar undo (restore the snapshot
-     * taken before the removal), so every data source stays in sync.
+     * Apply a whole favorites snapshot at once. The home favorites
+     * section uses this for removals and for snackbar undo (restore
+     * the snapshot taken before the removal), so both data sources
+     * stay in sync.
      */
     fun applyFavoriteData(
         favorites: Set<String>,
         savedEtas: List<String>,
-        savedStops: List<String>,
-        hiddenRows: Set<String>,
     ) {
         prefs.favorites = favorites
         _favorites.value = favorites
         prefs.savedEtas = savedEtas
         _savedEtas.value = savedEtas
-        prefs.savedStops = savedStops
-        _savedStops.value = savedStops
-        prefs.favHiddenRows = hiddenRows
-        _favHiddenRows.value = hiddenRows
     }
 
     fun etaKey(route: RouteEntry, co: String, seq: Int): String =
@@ -407,15 +387,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun removeSavedStop(stopId: String) {
-        val next = _savedStops.value - stopId
-        if (next != _savedStops.value) {
-            prefs.savedStops = next
-            _savedStops.value = next
-        }
-        clearHiddenRows(stopId)
-    }
-
     fun clearPinnedEtas() {
         prefs.pinnedEtas = emptyList()
         _pinnedEtas.value = emptyList()
@@ -435,6 +406,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() {
         prefs.routeSearchHistory = emptyList()
         _searchHistory.value = emptyList()
+        prefs.routeSearchCounts = emptyMap()
+        _routeSearchCounts.value = emptyMap()
+    }
+
+    /** Count one search-open of [routeNumber] for home pinning. */
+    fun recordRouteSearch(routeNumber: String) {
+        val key = routeNumber.uppercase()
+        val next = _routeSearchCounts.value.toMutableMap()
+        next[key] = (next[key] ?: 0) + 1
+        // Keep the map bounded: drop the least-searched beyond 50.
+        val pruned = if (next.size > 50) {
+            next.entries.sortedByDescending { it.value }
+                .take(50).associate { it.key to it.value }
+        } else {
+            next
+        }
+        prefs.routeSearchCounts = pruned
+        _routeSearchCounts.value = pruned
     }
 
     // ------------------------------------------------------------------ ETA

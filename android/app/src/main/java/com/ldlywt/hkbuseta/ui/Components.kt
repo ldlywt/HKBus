@@ -214,7 +214,6 @@ fun RouteCard(
     annotateScheduled: Boolean = false,
     platformMode: Boolean = false,
     seq: Int = 0,
-    onUnfavorite: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val fontScale = LocalFontScale.current
@@ -295,9 +294,6 @@ fun RouteCard(
                         )
                     }
                 }
-                if (onUnfavorite != null) {
-                    FavoriteStarButton(isFavorite = true, onToggle = onUnfavorite)
-                }
                 Spacer(Modifier.width(8.dp))
                 Column(horizontalAlignment = Alignment.End) {
                     when (etaState) {
@@ -358,6 +354,12 @@ fun RouteCard(
                         )
                     }
                 }
+            }
+            if (etaState is EtaState.Loading) {
+                // Reserve the following-departures area (divider +
+                // chips) while loading, so the card does not grow
+                // and push the cards below it when ETAs land.
+                Spacer(Modifier.height(47.dp))
             }
             if (etas.size > 1) {
                 Spacer(Modifier.height(10.dp))

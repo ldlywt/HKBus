@@ -1,10 +1,9 @@
 package com.ldlywt.hkbuseta.ui
 
+import android.location.Location
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,15 +12,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -34,10 +31,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +48,7 @@ import androidx.compose.ui.unit.sp
 import com.ldlywt.hkbuseta.MainViewModel
 import com.ldlywt.hkbuseta.R
 import com.ldlywt.hkbuseta.data.DataLanguage
+import com.ldlywt.hkbuseta.data.EtaFormat
 import com.ldlywt.hkbuseta.data.EtaState
 import com.ldlywt.hkbuseta.data.MergedStop
 import com.ldlywt.hkbuseta.data.Repository
@@ -67,45 +63,39 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Favorites tab, grouped by boarding stop: one card per stop, one row
- * per saved direction ("at this stop, waiting for that direction").
- *
- * The three legacy data sources merge into the same structure:
- * - savedStops (whole stop): every route direction serving the stop,
- *   collapsed to the first few rows with expand/collapse;
- * - savedEtas (one departure board entry): that single row;
- * - favorites (whole route): the row at its origin stop (primary
- *   company, seq 0), same mapping the old saved-lines list used.
+ * Favorite buses on the home tab (below the notices, above nearby):
+ * one card per boarding stop, one row per saved direction ("at this
+ * stop, waiting for that direction"). There is no favorites tab and
+ * no whole-stop favorite any more; only saved departures (savedEtas)
+ * and whole-route favorites (boarded at their origin stop) remain.
  * Same stop + same route direction de-duplicates to one row carrying
- * all its sources, so removing a row clears every source behind it.
+ * both sources, so removing a row clears every source behind it.
+ * Every removal (row star, swipe) snapshots both data sets first and
+ * offers snackbar undo. With no favorites the section renders
+ * nothing, so the home tab stays exactly as before.
  *
- * Removing one direction of a whole-stop favorite cannot be expressed
- * by deleting a saved item, so it records a hidden row
- * ("stopId|routeKey", Prefs.favHiddenRows); un-starring the whole stop
- * clears its hidden rows. Every removal (row star, swipe, stop star)
- * snapshots all four data sets first and offers snackbar undo.
+ * Row order is frozen when the favorites / sort mode change: ETAs
+ * update in place but never re-sort the section, so cards do not
+ * slide up and down on every refresh.
  */
 
-private data class FavRow(
+internal data class FavRow(
     val route: RouteEntry,
     val co: String,
     val seq: Int,
-    val fromWholeStop: Boolean = false,
     /** Internal eta key when this row is a saved ETA. */
     val savedEtaKey: String? = null,
     /** Route key when this row comes from a whole-route favorite. */
     val routeFavKey: String? = null,
 ) {
     val etaKey: String get() = "${route.key}|$co|$seq"
-    val individual: Boolean get() = savedEtaKey != null || routeFavKey != null
 }
 
-private data class FavGroup(
+internal data class FavGroup(
     val key: String,
     val mergedStop: MergedStop?,
     val rawStop: StopEntry?,
     val rows: List<FavRow>,
-    val isWholeStop: Boolean,
 ) {
     fun title(lang: DataLanguage): String =
         mergedStop?.displayName(lang)
@@ -123,7 +113,6 @@ private class FavGroupBuilder(
     var rawStop: StopEntry?,
 ) {
     val rows = LinkedHashMap<String, FavRow>()
-    var isWholeStop = false
 
     fun add(row: FavRow, preferBoardingPoint: Boolean) {
         val existing = rows[row.route.key]
@@ -132,36 +121,27 @@ private class FavGroupBuilder(
         } else {
             existing.copy(
                 // A saved ETA names the exact boarding point the user
-                // picked; it wins over the whole-stop row's co/seq.
+                // picked; it wins over the whole-route row's co/seq.
                 co = if (preferBoardingPoint) row.co else existing.co,
                 seq = if (preferBoardingPoint) row.seq else existing.seq,
-                fromWholeStop = existing.fromWholeStop || row.fromWholeStop,
                 savedEtaKey = existing.savedEtaKey ?: row.savedEtaKey,
                 routeFavKey = existing.routeFavKey ?: row.routeFavKey,
             )
         }
     }
 
-    fun build(hiddenRows: Set<String>): FavGroup = FavGroup(
+    fun build(): FavGroup = FavGroup(
         key = key,
         mergedStop = mergedStop,
         rawStop = rawStop,
-        rows = rows.values.filter { row ->
-            row.individual || !row.fromWholeStop ||
-                "$key|${row.route.key}" !in hiddenRows
-        },
-        isWholeStop = isWholeStop,
+        rows = rows.values.toList(),
     )
 }
 
 private fun buildFavGroups(
     db: Repository.Database,
-    savedStops: List<String>,
     savedEtas: List<String>,
     favorites: Set<String>,
-    hiddenRows: Set<String>,
-    sortOrder: com.ldlywt.hkbuseta.data.BusSortOrder,
-    routeFilter: Boolean,
 ): List<FavGroup> {
     val mergedByCompanyStop = HashMap<Pair<String, String>, MergedStop>()
     for (stop in db.mergedStops) {
@@ -178,23 +158,7 @@ private fun buildFavGroups(
         }
     }
 
-    // Whole-stop favorites first, in the user's saved order.
-    for (stopId in savedStops) {
-        val stop = db.mergedStops.firstOrNull { it.id == stopId } ?: continue
-        val builder = builders.getOrPut(stop.id) {
-            FavGroupBuilder(stop.id, stop, null)
-        }
-        builder.isWholeStop = true
-        routesAtStop(db, stop, sortOrder)
-            .filter { !routeFilter || db.runsToday(it.route) }
-            .forEach { item ->
-                builder.add(
-                    FavRow(item.route, item.co, item.seq, fromWholeStop = true),
-                    preferBoardingPoint = false,
-                )
-            }
-    }
-    // Saved departures.
+    // Saved departures, in the user's saved order.
     for (key in savedEtas) {
         val (route, co, seq) = resolveEtaKey(db, key) ?: continue
         val stopId = route.stops[co]?.getOrNull(seq) ?: continue
@@ -213,63 +177,56 @@ private fun buildFavGroups(
             preferBoardingPoint = false,
         )
     }
-    return builders.values.map { it.build(hiddenRows) }
+    return builders.values.map { it.build() }
 }
-
-/** Rows shown while a group is collapsed; individual rows always show. */
-private fun visibleRows(group: FavGroup, expanded: Boolean): List<FavRow> {
-    if (expanded || group.rows.size <= COLLAPSED_ROWS) return group.rows
-    val individual = group.rows.filter { it.individual }
-    val rest = group.rows.filter { !it.individual }
-    return (individual + rest).take(maxOf(COLLAPSED_ROWS, individual.size))
-}
-
-private const val COLLAPSED_ROWS = 5
 
 private data class FavSnapshot(
     val favorites: Set<String>,
     val savedEtas: List<String>,
-    val savedStops: List<String>,
-    val hiddenRows: Set<String>,
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** State for the home favorites section, created by [rememberFavoriteBuses]. */
+class FavoriteBusesState internal constructor(
+    internal val groups: List<FavGroup>,
+    internal val sortByTime: Boolean,
+    internal val lastFetchedAt: Long?,
+    internal val etaCache: Map<String, EtaState>,
+    internal val now: Long,
+    /** ETA targets so home pull-to-refresh refreshes favorites too. */
+    val refreshTargets: List<Triple<RouteEntry, String, Int>>,
+    /** Route keys (line + direction) shown above, for de-duplication. */
+    val favoriteRouteKeys: Set<String>,
+    internal val onSortByTime: (Boolean) -> Unit,
+    internal val onRemoveRow: (FavGroup, FavRow) -> Unit,
+) {
+    val isEmpty: Boolean get() = groups.isEmpty()
+}
+
 @Composable
-fun FavoritesScreen(
+fun rememberFavoriteBuses(
     vm: MainViewModel,
     db: Repository.Database,
     lang: DataLanguage,
-    onOpenRoute: (RouteEntry, String, Int) -> Unit,
-    onOpenStop: (MergedStop) -> Unit,
-    onGoStops: () -> Unit,
-    onGoSearch: () -> Unit,
-) {
-    val palette = LocalPalette.current
-    val settings by vm.settings.collectAsState()
+    snackbarHost: SnackbarHostState,
+): FavoriteBusesState {
     val favorites by vm.favorites.collectAsState()
     val savedEtas by vm.savedEtas.collectAsState()
-    val savedStops by vm.savedStops.collectAsState()
-    val hiddenRows by vm.favHiddenRows.collectAsState()
     val sortByTime by vm.favSortByTime.collectAsState()
     val etaCache by vm.etaCache.collectAsState()
     val etaFetchedAt by vm.etaFetchedAtFlow.collectAsState()
-    val location by vm.location.collectAsState()
 
-    val groups = remember(
-        db, savedStops, savedEtas, favorites, hiddenRows,
-        settings.busSortOrder, settings.isRouteFilter,
-    ) {
-        buildFavGroups(
-            db, savedStops, savedEtas, favorites, hiddenRows,
-            settings.busSortOrder, settings.isRouteFilter,
-        )
+    val groups = remember(db, savedEtas, favorites) {
+        buildFavGroups(db, savedEtas, favorites)
     }
 
-    fun nextEtaMillis(row: FavRow): Long? =
-        (etaCache[row.etaKey] as? EtaState.Loaded)
-            ?.etas?.firstOrNull { it.etaMillis != null }?.etaMillis
-
-    val sortedGroups = remember(groups, sortByTime, etaCache, lang) {
+    // Frozen order: sorted from the ETA snapshot taken when the
+    // favorites or the sort mode last changed. etaCache is read for
+    // that snapshot only and is deliberately not a remember key, so
+    // arriving ETAs update numbers in place without moving cards.
+    val sortedGroups = remember(groups, sortByTime, lang) {
+        fun nextEtaMillis(row: FavRow): Long? =
+            (etaCache[row.etaKey] as? EtaState.Loaded)
+                ?.etas?.firstOrNull { it.etaMillis != null }?.etaMillis
         if (sortByTime) {
             groups.map { group ->
                 group.copy(
@@ -302,18 +259,8 @@ fun FavoritesScreen(
         }
     }
 
-    var expandedKeys by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
-
-    // Fetch ETAs for every individual row plus each group's visible
-    // rows; expanding a group fetches the rest. The ViewModel's
-    // auto-refresh keeps everything cached fresh on one interval, and
-    // the header shows the newest fetch time among displayed rows.
-    val fetchRows = remember(sortedGroups, expandedKeys) {
-        sortedGroups.flatMap { group ->
-            val visible = visibleRows(group, group.key in expandedKeys)
-            (visible + group.rows.filter { it.individual })
-                .distinctBy { it.etaKey }
-        }
+    val fetchRows = remember(sortedGroups) {
+        sortedGroups.flatMap { it.rows }.distinctBy { it.etaKey }
     }
     LaunchedEffect(fetchRows) {
         fetchRows.forEach { vm.requestEta(it.route, it.co, it.seq) }
@@ -331,197 +278,114 @@ fun FavoritesScreen(
     }
 
     val scope = rememberCoroutineScope()
-    val snackbarHost = remember { SnackbarHostState() }
     val removedText = stringResource(R.string.fav_removed)
-    val stopAddedText = stringResource(R.string.fav_stop_added)
     val undoText = stringResource(R.string.fav_undo)
 
-    fun snapshot() = FavSnapshot(favorites, savedEtas, savedStops, hiddenRows)
-    fun apply(data: FavSnapshot) = vm.applyFavoriteData(
-        data.favorites, data.savedEtas, data.savedStops, data.hiddenRows,
-    )
-    fun applyWithUndo(message: String, transform: (FavSnapshot) -> FavSnapshot) {
-        val before = snapshot()
-        apply(transform(before))
+    fun removeRow(group: FavGroup, row: FavRow) {
+        val before = FavSnapshot(favorites, savedEtas)
+        vm.applyFavoriteData(
+            favorites = row.routeFavKey?.let { before.favorites - it }
+                ?: before.favorites,
+            savedEtas = row.savedEtaKey?.let { before.savedEtas - it }
+                ?: before.savedEtas,
+        )
         scope.launch {
             snackbarHost.currentSnackbarData?.dismiss()
             val result = snackbarHost.showSnackbar(
-                message = message,
+                message = removedText,
                 actionLabel = undoText,
                 duration = SnackbarDuration.Short,
             )
-            if (result == SnackbarResult.ActionPerformed) apply(before)
+            if (result == SnackbarResult.ActionPerformed) {
+                vm.applyFavoriteData(before.favorites, before.savedEtas)
+            }
         }
     }
 
-    fun removeRow(group: FavGroup, row: FavRow) {
-        applyWithUndo(removedText) { before ->
-            before.copy(
-                favorites = row.routeFavKey?.let { before.favorites - it }
-                    ?: before.favorites,
-                savedEtas = row.savedEtaKey?.let { before.savedEtas - it }
-                    ?: before.savedEtas,
-                hiddenRows = if (row.fromWholeStop) {
-                    before.hiddenRows + "${group.key}|${row.route.key}"
-                } else {
-                    before.hiddenRows
-                },
+    return FavoriteBusesState(
+        groups = sortedGroups,
+        sortByTime = sortByTime,
+        lastFetchedAt = lastFetchedAt,
+        etaCache = etaCache,
+        now = now,
+        refreshTargets = fetchRows.map { Triple(it.route, it.co, it.seq) },
+        favoriteRouteKeys = fetchRows.map { it.route.key }.toSet(),
+        onSortByTime = { vm.setFavSortByTime(it) },
+        onRemoveRow = ::removeRow,
+    )
+}
+
+/**
+ * Favorites section items for the home LazyColumn. Renders nothing
+ * when there are no favorites.
+ */
+fun LazyListScope.favoriteBusesItems(
+    state: FavoriteBusesState,
+    lang: DataLanguage,
+    location: Location?,
+    etaFormat: EtaFormat,
+    annotateScheduled: Boolean,
+    platformMode: Boolean,
+    onOpenRoute: (RouteEntry, String, Int) -> Unit,
+    onOpenStop: (MergedStop) -> Unit,
+) {
+    if (state.isEmpty) return
+    item(key = "fav-header") {
+        SectionTitle(
+            stringResource(R.string.fav_section_title),
+            stringResource(
+                R.string.fav_group_count,
+                state.groups.size,
+                state.groups.sumOf { it.rows.size },
+            ),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            UpdatedLabel(state.lastFetchedAt)
+            Spacer(Modifier.weight(1f))
+            FilterChip(
+                label = stringResource(R.string.fav_sort_time),
+                selected = state.sortByTime,
+                onClick = { state.onSortByTime(true) },
+            )
+            Spacer(Modifier.width(8.dp))
+            FilterChip(
+                label = stringResource(R.string.fav_sort_name),
+                selected = !state.sortByTime,
+                onClick = { state.onSortByTime(false) },
             )
         }
     }
-
-    fun toggleWholeStop(group: FavGroup) {
-        val stop = group.mergedStop ?: return
-        if (group.isWholeStop) {
-            applyWithUndo(removedText) { before ->
-                before.copy(
-                    savedStops = before.savedStops - stop.id,
-                    hiddenRows = before.hiddenRows
-                        .filterNot { it.startsWith("${stop.id}|") }.toSet(),
-                )
-            }
-        } else {
-            applyWithUndo(stopAddedText) { before ->
-                before.copy(
-                    savedStops = if (stop.id in before.savedStops) {
-                        before.savedStops
-                    } else {
-                        before.savedStops + stop.id
-                    },
-                    hiddenRows = before.hiddenRows
-                        .filterNot { it.startsWith("${stop.id}|") }.toSet(),
-                )
-            }
-        }
-    }
-
-    var refreshing by remember { mutableStateOf(false) }
-
-    Box(Modifier.fillMaxSize()) {
-        ThemedPullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = {
-                refreshing = true
-                vm.refreshEtas(fetchRows.map { Triple(it.route, it.co, it.seq) })
-                scope.launch {
-                    delay(700)
-                    refreshing = false
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 6.dp,
-                    bottom = glassNavBottomContentPadding(),
-                ),
-            ) {
-                item {
-                    SectionTitle(
-                        stringResource(R.string.tab_favorites),
-                        if (sortedGroups.isEmpty()) {
-                            null
-                        } else {
-                            stringResource(
-                                R.string.fav_group_count,
-                                sortedGroups.size,
-                                sortedGroups.sumOf { it.rows.size },
-                            )
-                        },
+    itemsIndexed(
+        state.groups,
+        key = { _, group -> "fav-group-${group.key}" },
+    ) { _, group ->
+        Box(Modifier.padding(bottom = 12.dp)) {
+            FavGroupCard(
+                group = group,
+                lang = lang,
+                distanceMeters = if (location != null &&
+                    group.lat != null && group.lng != null
+                ) {
+                    distanceMeters(
+                        location.latitude, location.longitude,
+                        group.lat!!, group.lng!!,
                     )
-                    if (sortedGroups.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            UpdatedLabel(lastFetchedAt)
-                            Spacer(Modifier.weight(1f))
-                            FilterChip(
-                                label = stringResource(R.string.fav_sort_time),
-                                selected = sortByTime,
-                                onClick = { vm.setFavSortByTime(true) },
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            FilterChip(
-                                label = stringResource(R.string.fav_sort_name),
-                                selected = !sortByTime,
-                                onClick = { vm.setFavSortByTime(false) },
-                            )
-                        }
-                    }
-                }
-                if (sortedGroups.isEmpty()) {
-                    item {
-                        EmptyStateCard(
-                            icon = AppIcons.StarOutline,
-                            text = stringResource(R.string.fav_empty),
-                            actionLabel = stringResource(R.string.fav_go_add),
-                            onAction = onGoSearch,
-                        )
-                    }
-                }
-                itemsIndexed(
-                    sortedGroups,
-                    key = { _, group -> "fav-group-${group.key}" },
-                ) { index, group ->
-                    StaggerItem(index, group = "fav-groups") {
-                        Box(Modifier.padding(bottom = 12.dp)) {
-                            FavGroupCard(
-                                group = group,
-                                lang = lang,
-                                expanded = group.key in expandedKeys,
-                                onToggleExpanded = {
-                                    expandedKeys = if (group.key in expandedKeys) {
-                                        expandedKeys - group.key
-                                    } else {
-                                        expandedKeys + group.key
-                                    }
-                                },
-                                distanceMeters = if (location != null &&
-                                    group.lat != null && group.lng != null
-                                ) {
-                                    distanceMeters(
-                                        location!!.latitude, location!!.longitude,
-                                        group.lat!!, group.lng!!,
-                                    )
-                                } else {
-                                    null
-                                },
-                                etaStateFor = { row -> etaCache[row.etaKey] },
-                                now = now,
-                                etaFormat = settings.etaFormat,
-                                annotateScheduled = settings.annotateScheduled,
-                                platformMode = settings.platformMode,
-                                onOpenStop = { group.mergedStop?.let(onOpenStop) },
-                                onToggleWholeStop = { toggleWholeStop(group) },
-                                onOpenRow = { row ->
-                                    onOpenRoute(row.route, row.co, row.seq)
-                                },
-                                onRemoveRow = { row -> removeRow(group, row) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-        SnackbarHost(
-            hostState = snackbarHost,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(
-                    start = 16.dp, end = 16.dp,
-                    bottom = glassNavOverlayBottomPadding(),
-                ),
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                shape = RoundedCornerShape(14.dp),
-                containerColor = palette.ink,
-                contentColor = palette.bg,
-                actionContentColor = palette.accent,
+                } else {
+                    null
+                },
+                etaStateFor = { row -> state.etaCache[row.etaKey] },
+                now = state.now,
+                etaFormat = etaFormat,
+                annotateScheduled = annotateScheduled,
+                platformMode = platformMode,
+                onOpenStop = { group.mergedStop?.let(onOpenStop) },
+                onOpenRow = { row -> onOpenRoute(row.route, row.co, row.seq) },
+                onRemoveRow = { row -> state.onRemoveRow(group, row) },
             )
         }
     }
@@ -557,22 +421,17 @@ private fun UpdatedLabel(fetchedAt: Long?) {
 private fun FavGroupCard(
     group: FavGroup,
     lang: DataLanguage,
-    expanded: Boolean,
-    onToggleExpanded: () -> Unit,
     distanceMeters: Float?,
     etaStateFor: (FavRow) -> EtaState?,
     now: Long,
-    etaFormat: com.ldlywt.hkbuseta.data.EtaFormat,
+    etaFormat: EtaFormat,
     annotateScheduled: Boolean,
     platformMode: Boolean,
     onOpenStop: () -> Unit,
-    onToggleWholeStop: () -> Unit,
     onOpenRow: (FavRow) -> Unit,
     onRemoveRow: (FavRow) -> Unit,
 ) {
     val palette = LocalPalette.current
-    val visible = visibleRows(group, expanded)
-    val collapsible = group.rows.size > COLLAPSED_ROWS
 
     Box(
         Modifier
@@ -582,66 +441,46 @@ private fun FavGroupCard(
             .background(palette.card),
     ) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            // Stop header: name is the first visual layer.
+            // Stop header: name is the first visual layer. No star:
+            // whole-stop favorites no longer exist.
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .pressScaleClickable { onOpenStop() }
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .pressScaleClickable { onOpenStop() }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        AppIcons.Pin,
-                        contentDescription = null,
-                        tint = palette.accent,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            group.title(lang),
-                            color = palette.ink,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        val subParts = buildList {
-                            add(stringResource(R.string.routes_count, group.rows.size))
-                            if (distanceMeters != null) {
-                                add(distanceText(distanceMeters))
-                            }
-                        }
-                        Text(
-                            subParts.joinToString(" · "),
-                            color = palette.sub,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
-                if (group.mergedStop != null) {
-                    FavoriteStarButton(
-                        isFavorite = group.isWholeStop,
-                        onToggle = onToggleWholeStop,
-                    )
-                }
-            }
-            if (group.rows.isEmpty()) {
-                Text(
-                    stringResource(R.string.fav_all_hidden),
-                    color = palette.sub,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(
-                        start = 16.dp, end = 16.dp, top = 8.dp, bottom = 10.dp,
-                    ),
+                Icon(
+                    AppIcons.Pin,
+                    contentDescription = null,
+                    tint = palette.accent,
+                    modifier = Modifier.size(20.dp),
                 )
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        group.title(lang),
+                        color = palette.ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val subParts = buildList {
+                        add(stringResource(R.string.routes_count, group.rows.size))
+                        if (distanceMeters != null) {
+                            add(distanceText(distanceMeters))
+                        }
+                    }
+                    Text(
+                        subParts.joinToString(" · "),
+                        color = palette.sub,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
             }
-            visible.forEachIndexed { index, row ->
+            group.rows.forEachIndexed { index, row ->
                 if (index > 0) {
                     Box(
                         Modifier
@@ -652,43 +491,16 @@ private fun FavGroupCard(
                     )
                 }
                 key(row.route.key) {
-                FavDirectionRow(
-                    row = row,
-                    lang = lang,
-                    etaState = etaStateFor(row),
-                    now = now,
-                    etaFormat = etaFormat,
-                    annotateScheduled = annotateScheduled,
-                    platformMode = platformMode,
-                    onClick = { onOpenRow(row) },
-                    onRemove = { onRemoveRow(row) },
-                )
-                }
-            }
-            if (collapsible) {
-                Box(
-                    Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(palette.line),
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pressScaleClickable { onToggleExpanded() }
-                        .padding(vertical = 11.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        if (expanded) {
-                            stringResource(R.string.fav_collapse)
-                        } else {
-                            stringResource(R.string.fav_expand_all, group.rows.size)
-                        },
-                        color = palette.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                    FavDirectionRow(
+                        row = row,
+                        lang = lang,
+                        etaState = etaStateFor(row),
+                        now = now,
+                        etaFormat = etaFormat,
+                        annotateScheduled = annotateScheduled,
+                        platformMode = platformMode,
+                        onClick = { onOpenRow(row) },
+                        onRemove = { onRemoveRow(row) },
                     )
                 }
             }
@@ -703,7 +515,7 @@ private fun FavDirectionRow(
     lang: DataLanguage,
     etaState: EtaState?,
     now: Long,
-    etaFormat: com.ldlywt.hkbuseta.data.EtaFormat,
+    etaFormat: EtaFormat,
     annotateScheduled: Boolean,
     platformMode: Boolean,
     onClick: () -> Unit,
@@ -790,18 +602,19 @@ private fun FavDirectionRow(
                 )
                 val etas = (etaState as? EtaState.Loaded)?.etas.orEmpty()
                 if (platformMode) {
-                    val remark = etas.firstOrNull()?.remark(lang).orEmpty()
-                    if (remark.isNotBlank()) {
-                        Text(
-                            remark,
-                            color = palette.accent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
+                    // Fixed-height line (blank when no remark) so the
+                    // row never grows/shrinks as ETAs come and go.
+                    Text(
+                        etas.firstOrNull()?.remark(lang).orEmpty(),
+                        color = palette.accent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .height(16.dp),
+                    )
                 }
                 val subParts = buildList {
                     add(companyNames(row.route))
@@ -831,19 +644,26 @@ private fun FavDirectionRow(
                         eta.remark(lang),
                     )
                 }
-                if (following.isNotEmpty()) {
-                    Text(
+                // Always reserve this line's height (blank when there
+                // is no following bus yet) so refreshes never change
+                // the row height and push the cards below around.
+                Text(
+                    if (following.isEmpty()) {
+                        ""
+                    } else {
                         stringResource(
                             R.string.fav_following,
                             following.joinToString(" · "),
-                        ),
-                        color = palette.sub,
-                        fontSize = 11.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
-                }
+                        )
+                    },
+                    color = palette.sub,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .padding(top = 3.dp)
+                        .height(15.dp),
+                )
             }
             FavoriteStarButton(isFavorite = true, onToggle = onRemove)
             Spacer(Modifier.width(4.dp))
