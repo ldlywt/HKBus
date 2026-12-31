@@ -266,64 +266,66 @@ fun HomeScreen(
     val favSnackbarHost = remember { SnackbarHostState() }
     val favoriteBuses = rememberFavoriteBuses(vm, db, lang, favSnackbarHost)
 
-    // Frequently searched buses pinned to the top of the nearby
-    // section. Ranking: search-open count first, recent-search order
-    // as tie-break / cold-start seed (history entries that are route
-    // numbers), top 5 route numbers. A frequent bus that is already
-    // in the favorites section above (same line + direction) is
-    // filtered out of the nearby section entirely instead of showing
-    // twice. The pinned set and order are frozen with the nearby set:
-    // ETA refreshes only update numbers, never re-pin or re-sort.
+    // Recommended lines at the top of the nearby section, scored by
+    // HomeRanking (usage history, time-of-day habit, walking
+    // distance, ETA-vs-walk fit). A line already in the favorites
+    // section above (same route key) is filtered out of the whole
+    // nearby section instead of showing twice.
+    //
+    // The order is frozen for the refresh cycle: etaCache is read as
+    // a snapshot and is deliberately not a remember key, so arriving
+    // ETAs only update numbers. It recomputes when the nearby set
+    // changes (location bucket / range), the sort mode switches,
+    // the user pull-refreshes (rankEpoch), or once when the first
+    // batch of ETAs has landed (etaReady) so the ETA-fit factor is
+    // judged on real data instead of the loading state.
     val searchHistory by vm.searchHistory.collectAsState()
     val searchCounts by vm.routeSearchCounts.collectAsState()
-    val frequentRouteNumbers = remember(searchHistory, searchCounts) {
-        val historyRank = searchHistory
+    val routeBehavior by vm.routeBehavior.collectAsState()
+    var rankEpoch by remember { mutableStateOf(0) }
+    val etaReady = remember(nearbyFlat, etaCache) {
+        nearbyFlat.isNotEmpty() && nearbyFlat.count {
+            etaCache[vm.etaKey(it.route, it.co, it.seq)] is EtaState.Loaded
+        } * 5 >= nearbyFlat.size * 3
+    }
+    val (recommended, remainingGrouped) = remember(
+        displayGrouped, favoriteBuses.favoriteRouteKeys, rankEpoch, etaReady,
+    ) {
+        val now = System.currentTimeMillis()
+        val hour = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.HOUR_OF_DAY)
+        val recentRank = searchHistory
             .map { it.uppercase() }
             .withIndex()
             .associate { (index, value) -> value to index }
-        val counted = searchCounts.entries
-            .sortedWith(
-                compareByDescending<Map.Entry<String, Int>> { it.value }
-                    .thenBy { historyRank[it.key] ?: Int.MAX_VALUE },
+        val candidates = displayGrouped.values.flatten()
+            .filter { it.route.key !in favoriteBuses.favoriteRouteKeys }
+            .distinctBy { it.route.key }
+        val ranked = candidates.map { item ->
+            val etas = (etaCache[vm.etaKey(item.route, item.co, item.seq)]
+                as? EtaState.Loaded)?.etas.orEmpty()
+            rankNearby(
+                item = item,
+                behavior = routeBehavior[item.route.key],
+                searchCount = searchCounts[item.route.route.uppercase()] ?: 0,
+                recentSearchRank = recentRank[item.route.route.uppercase()],
+                etaMillis = etas.mapNotNull { it.etaMillis },
+                nowMillis = now,
+                hour = hour,
             )
-            .map { it.key }
-        (counted + searchHistory.map { it.uppercase() })
-            .distinct()
-            .take(5)
-    }
-    val (pinnedFrequent, remainingGrouped) = remember(
-        displayGrouped, frequentRouteNumbers, favoriteBuses.favoriteRouteKeys,
-    ) {
-        if (frequentRouteNumbers.isEmpty()) {
-            emptyList<NearbyRoute>() to displayGrouped
-        } else {
-            val rank = frequentRouteNumbers.withIndex()
-                .associate { (index, value) -> value to index }
-            val candidates = displayGrouped.values.flatten()
-                .filter { it.route.route.uppercase() in rank }
-                .sortedWith(
-                    compareBy(
-                        { rank[it.route.route.uppercase()] ?: Int.MAX_VALUE },
-                        { it.distanceMeters },
-                    ),
-                )
-                .distinctBy { it.route.key }
-            val duplicates = candidates.filter {
-                it.route.key in favoriteBuses.favoriteRouteKeys
+        }.sortedWith(
+            compareByDescending<RankedNearby> { it.score }
+                .thenBy { it.item.distanceMeters },
+        )
+        val top = ranked.take(HomeRankingWeights.RECOMMENDED_LIMIT)
+        val removedKeys = top.map { it.item.route.key }.toSet()
+        val remaining = displayGrouped.mapValues { (_, routes) ->
+            routes.filterNot {
+                it.route.key in removedKeys ||
+                    it.route.key in favoriteBuses.favoriteRouteKeys
             }
-            val pinned = candidates
-                .filter { it.route.key !in favoriteBuses.favoriteRouteKeys }
-                .take(5)
-            val removed = (pinned + duplicates)
-                .map { Triple(it.route.key, it.co, it.seq) }
-                .toSet()
-            val remaining = displayGrouped.mapValues { (_, routes) ->
-                routes.filterNot {
-                    Triple(it.route.key, it.co, it.seq) in removed
-                }
-            }.filterValues { it.isNotEmpty() }
-            pinned to remaining
-        }
+        }.filterValues { it.isNotEmpty() }
+        top to remaining
     }
     var showCustomRange by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -384,6 +386,9 @@ fun HomeScreen(
                                 .map { Triple(it.route, it.co, it.seq) } +
                                 favoriteBuses.refreshTargets,
                         )
+                        // Manual refresh is a new cycle: re-rank once
+                        // with the fresh ETAs / position.
+                        rankEpoch++
                     } finally {
                         refreshing = false
                     }
@@ -566,14 +571,17 @@ fun HomeScreen(
                 Spacer(Modifier.height(4.dp))
             }
         }
-        if (pinnedFrequent.isNotEmpty()) {
-            item(key = "frequent-header") {
-                SectionTitle(stringResource(R.string.frequent_title))
+        if (recommended.isNotEmpty()) {
+            item(key = "recommend-header") {
+                SectionTitle(stringResource(R.string.recommend_title))
             }
             itemsIndexed(
-                pinnedFrequent,
-                key = { _, it -> "freq-${it.route.key}-${it.co}-${it.seq}" },
-            ) { _, item ->
+                recommended,
+                key = { _, it ->
+                    "rec-${it.item.route.key}-${it.item.co}-${it.item.seq}"
+                },
+            ) { _, ranked ->
+                val item = ranked.item
                 RouteCard(
                     route = item.route,
                     lang = lang,
@@ -588,6 +596,21 @@ fun HomeScreen(
                     annotateScheduled = settings.annotateScheduled,
                     platformMode = settings.platformMode,
                     seq = item.seq,
+                    reasonLabel = when (ranked.reason) {
+                        RecommendReason.TIME_REGULAR ->
+                            stringResource(R.string.reason_time_regular)
+                        RecommendReason.REGULAR ->
+                            stringResource(R.string.reason_regular)
+                        RecommendReason.SEARCHED ->
+                            stringResource(R.string.reason_searched)
+                        RecommendReason.WALK_CATCH -> stringResource(
+                            R.string.reason_walk_catch, ranked.walkMinutes,
+                        )
+                        RecommendReason.WALK_NEAR -> stringResource(
+                            R.string.reason_walk, ranked.walkMinutes,
+                        )
+                        RecommendReason.NONE -> null
+                    },
                 )
             }
         }

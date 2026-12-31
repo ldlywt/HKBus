@@ -2,7 +2,21 @@ package com.ldlywt.hkbuseta.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+
+/**
+ * Local usage signal for one line (route key = line + direction),
+ * feeding the home recommendation ranking. Stored only on device.
+ * [buckets] counts opens per time of day: morning / midday /
+ * evening / night, so commute directions surface at their hour.
+ */
+@Serializable
+data class RouteBehavior(
+    val opens: Int = 0,
+    val lastOpenAt: Long = 0L,
+    val buckets: List<Int> = listOf(0, 0, 0, 0),
+)
 
 /**
  * Persistence with SharedPreferences. Values are read synchronously in
@@ -148,6 +162,19 @@ class Prefs(context: Context) {
         }
         set(value) = sp.edit()
             .putString("routeSearchCounts", Network.json.encodeToString(value))
+            .apply()
+
+    /** Route key -> usage signal for the home ranking. */
+    var routeBehavior: Map<String, RouteBehavior>
+        get() {
+            val raw = sp.getString("routeBehavior", null)
+            if (raw.isNullOrBlank()) return emptyMap()
+            return runCatching {
+                Network.json.decodeFromString<Map<String, RouteBehavior>>(raw)
+            }.getOrDefault(emptyMap())
+        }
+        set(value) = sp.edit()
+            .putString("routeBehavior", Network.json.encodeToString(value))
             .apply()
 
     private fun decodeStringList(raw: String?): List<String> {

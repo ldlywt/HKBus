@@ -296,6 +296,8 @@ fun HkBusEtaApp(vm: MainViewModel, onLanguageChanged: () -> Unit) {
                     is DbState.Ready -> {
                         val db = state.db
                         val openRoute: (RouteEntry, String, Int) -> Unit = { route, co, seq ->
+                            // Local usage signal for home ranking.
+                            vm.recordRouteOpen(route.key)
                             destRouteKey = route.key
                             destCo = co
                             destSeq = seq

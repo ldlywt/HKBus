@@ -136,7 +136,12 @@
     <string name="back">Back</string>
     <string name="close">Close</string>
     <string name="fav_section_title">Favorites</string>
-    <string name="frequent_title">Frequently searched</string>
+    <string name="recommend_title">Recommended for you</string>
+    <string name="reason_time_regular">Usually rides now</string>
+    <string name="reason_regular">Regular ride</string>
+    <string name="reason_searched">Often searched</string>
+    <string name="reason_walk_catch">%1$d min walk · just in time</string>
+    <string name="reason_walk">%1$d min walk</string>
     <string name="custom_range">Custom</string>
     <string name="no_nearby_routes">No nearby routes</string>
     <string name="fav_removed">Removed from favorites</string>

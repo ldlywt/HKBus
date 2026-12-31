@@ -214,6 +214,7 @@ fun RouteCard(
     annotateScheduled: Boolean = false,
     platformMode: Boolean = false,
     seq: Int = 0,
+    reasonLabel: String? = null,
 ) {
     val palette = LocalPalette.current
     val fontScale = LocalFontScale.current
@@ -292,6 +293,24 @@ fun RouteCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                    if (!reasonLabel.isNullOrBlank()) {
+                        // One short reason the line is recommended.
+                        Box(
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.accentSoft)
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                        ) {
+                            Text(
+                                reasonLabel,
+                                color = palette.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
                 Spacer(Modifier.width(8.dp))

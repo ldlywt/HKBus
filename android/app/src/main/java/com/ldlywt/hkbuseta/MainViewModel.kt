@@ -26,6 +26,7 @@ import com.ldlywt.hkbuseta.data.NumPadOrder
 import com.ldlywt.hkbuseta.data.Planner
 import com.ldlywt.hkbuseta.data.Prefs
 import com.ldlywt.hkbuseta.data.Repository
+import com.ldlywt.hkbuseta.data.RouteBehavior
 import com.ldlywt.hkbuseta.data.RouteEntry
 import com.ldlywt.hkbuseta.data.WeatherWarning
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +125,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _routeSearchCounts = MutableStateFlow(prefs.routeSearchCounts)
     val routeSearchCounts: StateFlow<Map<String, Int>> =
         _routeSearchCounts.asStateFlow()
+
+    /** Route key -> local usage signal (home recommendation ranking). */
+    private val _routeBehavior = MutableStateFlow(prefs.routeBehavior)
+    val routeBehavior: StateFlow<Map<String, RouteBehavior>> =
+        _routeBehavior.asStateFlow()
 
     /** ETA cache keyed by "routeKey|co|seq", entries expire after 60s. */
     private val _etaCache = MutableStateFlow<Map<String, EtaState>>(emptyMap())
@@ -408,6 +414,48 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _searchHistory.value = emptyList()
         prefs.routeSearchCounts = emptyMap()
         _routeSearchCounts.value = emptyMap()
+        // Usage signals are history too: clearing history clears them.
+        prefs.routeBehavior = emptyMap()
+        _routeBehavior.value = emptyMap()
+    }
+
+    /**
+     * Count one route-detail open for the home ranking, stamped with
+     * the current time-of-day bucket. Counters are capped and the
+     * map pruned so it cannot grow without bound.
+     */
+    fun recordRouteOpen(routeKey: String) {
+        val now = System.currentTimeMillis()
+        val hour = java.util.Calendar.getInstance()
+            .get(java.util.Calendar.HOUR_OF_DAY)
+        val bucket = when (hour) {
+            in 5..10 -> 0
+            in 11..16 -> 1
+            in 17..22 -> 2
+            else -> 3
+        }
+        val next = _routeBehavior.value.toMutableMap()
+        val old = next[routeKey] ?: RouteBehavior()
+        val buckets = (old.buckets + List(4) { 0 }).take(4).toMutableList()
+        buckets[bucket] = (buckets[bucket] + 1).coerceAtMost(999)
+        next[routeKey] = RouteBehavior(
+            opens = (old.opens + 1).coerceAtMost(999),
+            lastOpenAt = now,
+            buckets = buckets,
+        )
+        val pruned = if (next.size > 80) {
+            next.entries
+                .sortedWith(
+                    compareByDescending<Map.Entry<String, RouteBehavior>> {
+                        it.value.opens
+                    }.thenByDescending { it.value.lastOpenAt },
+                )
+                .take(80).associate { it.key to it.value }
+        } else {
+            next
+        }
+        prefs.routeBehavior = pruned
+        _routeBehavior.value = pruned
     }
 
     /** Count one search-open of [routeNumber] for home pinning. */
