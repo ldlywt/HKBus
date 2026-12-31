@@ -334,7 +334,7 @@ fun LazyListScope.favoriteBusesItems(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
+                .padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(

@@ -489,7 +489,7 @@ fun HomeScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
+                    .padding(top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
@@ -569,24 +569,33 @@ fun HomeScreen(
             }
         }
         if (nearbyGrouped.isNotEmpty()) {
+            // Recommend title and the nearby sort chips share one line.
             item(key = "nearby-sort") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    if (recommended.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.recommend_title),
+                            color = palette.ink,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
                     FilterChip(
                         label = stringResource(R.string.fav_sort_time),
                         selected = sortByTime,
-                        modifier = Modifier.weight(1f),
                         compact = true,
                         onClick = { vm.setNearbySortByTime(true) },
                     )
+                    Spacer(Modifier.width(6.dp))
                     FilterChip(
                         label = stringResource(R.string.nearby_sort_distance),
                         selected = !sortByTime,
-                        modifier = Modifier.weight(1f),
                         compact = true,
                         onClick = { vm.setNearbySortByTime(false) },
                     )
@@ -594,9 +603,6 @@ fun HomeScreen(
             }
         }
         if (recommended.isNotEmpty()) {
-            item(key = "recommend-header") {
-                SectionTitle(stringResource(R.string.recommend_title))
-            }
             itemsIndexed(
                 recommended,
                 key = { _, it ->
