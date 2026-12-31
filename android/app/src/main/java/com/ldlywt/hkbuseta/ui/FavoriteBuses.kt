@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -331,62 +330,112 @@ fun LazyListScope.favoriteBusesItems(
 ) {
     if (state.isEmpty) return
     item(key = "fav-header") {
-        SectionTitle(
-            stringResource(R.string.fav_section_title),
-            stringResource(
-                R.string.fav_group_count,
-                state.groups.size,
-                state.groups.sumOf { it.rows.size },
-            ),
-        )
+        // One line: title + counts/updated + small sort chips.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 4.dp, end = 4.dp, bottom = 10.dp),
+                .padding(start = 4.dp, end = 4.dp, top = 10.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            UpdatedLabel(state.lastFetchedAt)
-            Spacer(Modifier.weight(1f))
+            Text(
+                stringResource(R.string.fav_section_title),
+                color = LocalPalette.current.ink,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(
+                        R.string.fav_group_count_short,
+                        state.groups.size,
+                        state.groups.sumOf { it.rows.size },
+                    ) + " · ",
+                    color = LocalPalette.current.sub,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                )
+                UpdatedLabel(state.lastFetchedAt)
+            }
             FilterChip(
                 label = stringResource(R.string.fav_sort_time),
                 selected = state.sortByTime,
+                compact = true,
                 onClick = { state.onSortByTime(true) },
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             FilterChip(
                 label = stringResource(R.string.fav_sort_name),
                 selected = !state.sortByTime,
+                compact = true,
                 onClick = { state.onSortByTime(false) },
             )
         }
     }
-    itemsIndexed(
-        state.groups,
-        key = { _, group -> "fav-group-${group.key}" },
-    ) { _, group ->
-        Box(Modifier.padding(bottom = 12.dp)) {
-            FavGroupCard(
-                group = group,
-                lang = lang,
-                distanceMeters = if (location != null &&
-                    group.lat != null && group.lng != null
-                ) {
-                    distanceMeters(
-                        location.latitude, location.longitude,
-                        group.lat!!, group.lng!!,
-                    )
-                } else {
-                    null
-                },
-                etaStateFor = { row -> state.etaCache[row.etaKey] },
-                now = state.now,
-                etaFormat = etaFormat,
-                annotateScheduled = annotateScheduled,
-                platformMode = platformMode,
-                onOpenStop = { group.mergedStop?.let(onOpenStop) },
-                onOpenRow = { row -> onOpenRoute(row.route, row.co, row.seq) },
-                onRemoveRow = { row -> state.onRemoveRow(group, row) },
-            )
+    item(key = "fav-card") {
+        // All favorite departures in one card, compact rows with
+        // dividers (was one tall card per boarding stop).
+        val palette = LocalPalette.current
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(bottom = 4.dp)
+                .shadow(
+                    elevation = 0.5.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    clip = false,
+                )
+                .clip(RoundedCornerShape(16.dp))
+                .background(palette.card),
+        ) {
+            Column {
+                val flat = state.groups.flatMap { group ->
+                    group.rows.map { group to it }
+                }
+                flat.forEachIndexed { index, (group, row) ->
+                    if (index > 0) {
+                        Box(
+                            Modifier
+                                .padding(horizontal = 12.dp)
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(palette.line),
+                        )
+                    }
+                    key(row.route.key) {
+                        FavDirectionRow(
+                            group = group,
+                            row = row,
+                            lang = lang,
+                            distanceMeters = if (location != null &&
+                                group.lat != null && group.lng != null
+                            ) {
+                                distanceMeters(
+                                    location.latitude, location.longitude,
+                                    group.lat!!, group.lng!!,
+                                )
+                            } else {
+                                null
+                            },
+                            etaState = state.etaCache[row.etaKey],
+                            now = state.now,
+                            etaFormat = etaFormat,
+                            annotateScheduled = annotateScheduled,
+                            platformMode = platformMode,
+                            onClick = {
+                                onOpenRoute(row.route, row.co, row.seq)
+                            },
+                            onOpenStop = {
+                                group.mergedStop?.let(onOpenStop)
+                            },
+                            onRemove = { state.onRemoveRow(group, row) },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -414,111 +463,23 @@ private fun UpdatedLabel(fetchedAt: Long?) {
             ((now - fetchedAt) / 60_000).toInt(),
         )
     }
-    Text(text, color = palette.sub, fontSize = 12.sp)
-}
-
-@Composable
-private fun FavGroupCard(
-    group: FavGroup,
-    lang: DataLanguage,
-    distanceMeters: Float?,
-    etaStateFor: (FavRow) -> EtaState?,
-    now: Long,
-    etaFormat: EtaFormat,
-    annotateScheduled: Boolean,
-    platformMode: Boolean,
-    onOpenStop: () -> Unit,
-    onOpenRow: (FavRow) -> Unit,
-    onRemoveRow: (FavRow) -> Unit,
-) {
-    val palette = LocalPalette.current
-
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .shadow(elevation = 0.5.dp, shape = RoundedCornerShape(20.dp), clip = false)
-            .clip(RoundedCornerShape(20.dp))
-            .background(palette.card),
-    ) {
-        Column(Modifier.padding(vertical = 8.dp)) {
-            // Stop header: name is the first visual layer. No star:
-            // whole-stop favorites no longer exist.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .pressScaleClickable { onOpenStop() }
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    AppIcons.Pin,
-                    contentDescription = null,
-                    tint = palette.accent,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        group.title(lang),
-                        color = palette.ink,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    val subParts = buildList {
-                        add(stringResource(R.string.routes_count, group.rows.size))
-                        if (distanceMeters != null) {
-                            add(distanceText(distanceMeters))
-                        }
-                    }
-                    Text(
-                        subParts.joinToString(" · "),
-                        color = palette.sub,
-                        fontSize = 12.sp,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            group.rows.forEachIndexed { index, row ->
-                if (index > 0) {
-                    Box(
-                        Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .height(1.dp)
-                            .background(palette.line),
-                    )
-                }
-                key(row.route.key) {
-                    FavDirectionRow(
-                        row = row,
-                        lang = lang,
-                        etaState = etaStateFor(row),
-                        now = now,
-                        etaFormat = etaFormat,
-                        annotateScheduled = annotateScheduled,
-                        platformMode = platformMode,
-                        onClick = { onOpenRow(row) },
-                        onRemove = { onRemoveRow(row) },
-                    )
-                }
-            }
-        }
-    }
+    Text(text, color = palette.sub, fontSize = 11.sp, maxLines = 1)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FavDirectionRow(
+    group: FavGroup,
     row: FavRow,
     lang: DataLanguage,
+    distanceMeters: Float?,
     etaState: EtaState?,
     now: Long,
     etaFormat: EtaFormat,
     annotateScheduled: Boolean,
     platformMode: Boolean,
     onClick: () -> Unit,
+    onOpenStop: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -541,7 +502,7 @@ private fun FavDirectionRow(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = 4.dp, vertical = 4.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(palette.accent),
                 contentAlignment = Alignment.CenterEnd,
@@ -572,13 +533,13 @@ private fun FavDirectionRow(
                 .fillMaxWidth()
                 .background(palette.card)
                 .pressScaleClickable { onClick() }
-                .padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 56.dp, height = 40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .size(width = 52.dp, height = 36.dp)
+                    .clip(RoundedCornerShape(10.dp))
                     .background(palette.accentSoft),
                 contentAlignment = Alignment.Center,
             ) {
@@ -590,48 +551,66 @@ private fun FavDirectionRow(
                     maxLines = 1,
                 )
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource(R.string.to_dest, row.route.destName(lang)),
-                    color = palette.ink,
-                    fontSize = (15 * fontScale).sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
                 val etas = (etaState as? EtaState.Loaded)?.etas.orEmpty()
-                if (platformMode) {
-                    // Fixed-height line (blank when no remark) so the
-                    // row never grows/shrinks as ETAs come and go.
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        etas.firstOrNull()?.remark(lang).orEmpty(),
-                        color = palette.accent,
-                        fontSize = 12.sp,
+                        stringResource(R.string.to_dest, row.route.destName(lang)),
+                        color = palette.ink,
+                        fontSize = (15 * fontScale).sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .padding(top = 2.dp)
-                            .height(16.dp),
+                        modifier = Modifier.weight(1f, fill = false),
                     )
+                    val remark = if (platformMode) {
+                        etas.firstOrNull()?.remark(lang).orEmpty()
+                    } else {
+                        ""
+                    }
+                    if (remark.isNotBlank()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            remark,
+                            color = palette.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
                 }
-                val subParts = buildList {
-                    add(companyNames(row.route))
-                    // Fare boarding at this stop (fares are per-stop).
-                    row.route.fareAt(row.seq)?.let { add("$$it") }
+                // Boarding stop · distance, in full: wraps to a
+                // second line when long instead of truncating (the
+                // name is static, so this never jumps on refresh).
+                // Tapping it opens the stop.
+                val stopParts = buildList {
+                    add(group.title(lang))
+                    if (distanceMeters != null) {
+                        add(distanceText(distanceMeters))
+                    }
                 }
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier
+                        .padding(top = 2.dp)
+                        .pressScaleClickable { onOpenStop() },
+                    verticalAlignment = Alignment.Top,
                 ) {
-                    CompanyDot(row.co)
-                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        AppIcons.Pin,
+                        contentDescription = null,
+                        tint = palette.accent,
+                        modifier = Modifier
+                            .padding(top = 2.dp)
+                            .size(12.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
                     Text(
-                        subParts.joinToString(" · "),
+                        stopParts.joinToString(" · "),
                         color = palette.sub,
                         fontSize = 12.sp,
-                        maxLines = 1,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -644,26 +623,37 @@ private fun FavDirectionRow(
                         eta.remark(lang),
                     )
                 }
-                // Always reserve this line's height (blank when there
-                // is no following bus yet) so refreshes never change
-                // the row height and push the cards below around.
-                Text(
-                    if (following.isEmpty()) {
-                        ""
-                    } else {
-                        stringResource(
-                            R.string.fav_following,
-                            following.joinToString(" · "),
+                val subParts = buildList {
+                    add(companyNames(row.route))
+                    // Fare boarding at this stop (fares are per-stop).
+                    row.route.fareAt(row.seq)?.let { add("$$it") }
+                    if (following.isNotEmpty()) {
+                        add(
+                            stringResource(
+                                R.string.fav_following,
+                                following.joinToString(" · "),
+                            ),
                         )
-                    },
-                    color = palette.sub,
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    }
+                }
+                // Fixed-height line (blank parts never appear) so the
+                // row height is stable while ETAs load.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .padding(top = 3.dp)
+                        .padding(top = 2.dp)
                         .height(15.dp),
-                )
+                ) {
+                    CompanyDot(row.co)
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        subParts.joinToString(" · "),
+                        color = palette.sub,
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             FavoriteStarButton(isFavorite = true, onToggle = onRemove)
             Spacer(Modifier.width(4.dp))
@@ -682,7 +672,7 @@ private fun FavEtaColumn(
 ) {
     val palette = LocalPalette.current
     Column(
-        modifier = Modifier.width(72.dp),
+        modifier = Modifier.width(64.dp),
         horizontalAlignment = Alignment.End,
     ) {
         when (etaState) {
@@ -717,7 +707,7 @@ private fun FavEtaColumn(
                             AnimatedEtaNumber(
                                 value = minutes,
                                 color = if (urgent) palette.accent else palette.ink,
-                                fontSize = if (urgent) 28.sp else 26.sp,
+                                fontSize = if (urgent) 26.sp else 24.sp,
                             )
                             Spacer(Modifier.width(2.dp))
                             Text(

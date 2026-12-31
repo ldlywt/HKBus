@@ -88,15 +88,19 @@ fun ThemedPullToRefreshBox(
 fun AppCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    contentPadding: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(
+            horizontal = 14.dp, vertical = 12.dp,
+        ),
     content: @Composable () -> Unit,
 ) {
     val palette = LocalPalette.current
     var boxModifier = modifier
-        .shadow(elevation = 0.5.dp, shape = RoundedCornerShape(20.dp), clip = false)
-        .clip(RoundedCornerShape(20.dp))
+        .shadow(elevation = 0.5.dp, shape = RoundedCornerShape(16.dp), clip = false)
+        .clip(RoundedCornerShape(16.dp))
         .background(palette.card)
     if (onClick != null) boxModifier = boxModifier.pressScaleClickable { onClick() }
-    Box(boxModifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+    Box(boxModifier.padding(contentPadding)) {
         content()
     }
 }
@@ -107,11 +111,11 @@ fun SectionTitle(title: String, trailing: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 4.dp, end = 4.dp, top = 16.dp, bottom = 8.dp),
+            .padding(start = 4.dp, end = 4.dp, top = 12.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.Bottom,
     ) {
-        Text(title, color = palette.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = palette.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         if (trailing != null) {
             Text(trailing, color = palette.sub, fontSize = 12.sp)
         }
@@ -199,9 +203,12 @@ fun etaLabelFor(
 }
 
 /**
- * Unified route card from the design mock: soft accent route badge,
- * destination, operator · stop · fare, big ETA minutes on the right,
- * following departures as chips.
+ * Compact route row (~78dp, fixed height) used on home (recommended /
+ * nearby), search results, stop detail and plan results: route badge,
+ * destination (+ scheduled remark / recommend reason), one wrapping
+ * sub line (operator · boarding stop · fare · following departures),
+ * big ETA minutes + clock time on the right. The height never depends
+ * on whether ETAs have loaded, so refreshes cannot push rows around.
  */
 @Composable
 fun RouteCard(
@@ -219,33 +226,41 @@ fun RouteCard(
     val palette = LocalPalette.current
     val fontScale = LocalFontScale.current
     val etas = (etaState as? EtaState.Loaded)?.etas.orEmpty()
-    val firstMinutes = rememberMinutesUntil(etas.firstOrNull()?.etaMillis)
+    val firstEta = etas.firstOrNull { it.etaMillis != null }
+    val firstMinutes = rememberMinutesUntil(firstEta?.etaMillis)
 
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp),
+            .padding(bottom = 8.dp)
+            .height(78.dp),
         onClick = onClick,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(
+            horizontal = 12.dp, vertical = 9.dp,
+        ),
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(width = 64.dp, height = 44.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(palette.accentSoft),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        route.route,
-                        color = palette.accent,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1,
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 56.dp, height = 38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(palette.accentSoft),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    route.route,
+                    color = palette.accent,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         stringResource(R.string.to_dest, route.destName(lang)),
                         color = palette.ink,
@@ -253,168 +268,163 @@ fun RouteCard(
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    val subParts = buildList {
-                        add(companyNames(route))
-                        if (!stopName.isNullOrBlank()) add(stopName)
-                        val fareParts = listOfNotNull(
-                            route.fareAt(seq)?.let { "$$it" },
-                            route.holidayFareAt(seq)?.let { "$$it" },
-                            route.joyYouFareAt(seq)?.let { "$$it" },
-                        )
-                        if (fareParts.isNotEmpty()) {
-                            add(fareParts.joinToString(", "))
-                        }
+                    val remark = if (platformMode) {
+                        etas.firstOrNull()?.remark(lang).orEmpty()
+                    } else {
+                        ""
                     }
-                    if (platformMode) {
-                        val remark = etas.firstOrNull()?.remark(lang).orEmpty()
-                        if (remark.isNotBlank()) {
-                            Text(
-                                remark,
-                                color = palette.accent,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = 2.dp),
-                            )
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(top = 4.dp),
-                    ) {
-                        CompanyDot(route.co.firstOrNull().orEmpty())
+                    if (remark.isNotBlank()) {
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            subParts.joinToString(" · "),
-                            color = palette.sub,
-                            fontSize = 12.sp,
+                            remark,
+                            color = palette.accent,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (!reasonLabel.isNullOrBlank()) {
-                        // One short reason the line is recommended.
+                        Spacer(Modifier.width(6.dp))
                         Box(
                             modifier = Modifier
-                                .padding(top = 6.dp)
                                 .clip(RoundedCornerShape(999.dp))
                                 .background(palette.accentSoft)
-                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                .padding(horizontal = 6.dp, vertical = 2.dp),
                         ) {
                             Text(
                                 reasonLabel,
                                 color = palette.accent,
-                                fontSize = 11.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                             )
                         }
                     }
                 }
-                Spacer(Modifier.width(8.dp))
-                Column(horizontalAlignment = Alignment.End) {
-                    when (etaState) {
-                        is EtaState.Loading -> CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = palette.accent,
-                            strokeWidth = 2.dp,
-                        )
-                        is EtaState.Loaded -> {
-                            if (firstMinutes != null) {
-                                val urgent = firstMinutes <= 3
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    if (urgent) {
-                                        BreathingDot(palette.accent)
-                                        Spacer(Modifier.width(6.dp))
-                                    }
-                                    AnimatedEtaNumber(
-                                        value = firstMinutes.coerceAtLeast(0),
-                                        color = if (urgent) palette.accent else palette.ink,
-                                        fontSize = if (urgent) 28.sp else 26.sp,
-                                    )
-                                }
-                                Text(
-                                    if (firstMinutes <= 0) {
-                                        stringResource(R.string.arriving)
-                                    } else {
-                                        stringResource(R.string.min_unit)
-                                    },
-                                    color = if (firstMinutes <= 0) {
-                                        palette.accent
-                                    } else {
-                                        palette.sub
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = if (firstMinutes <= 0) {
-                                        FontWeight.SemiBold
-                                    } else {
-                                        FontWeight.Normal
-                                    },
-                                )
-                            } else {
-                                Text(
-                                    etas.firstOrNull()?.remark(lang)
-                                        ?.ifBlank { stringResource(R.string.no_eta) }
-                                        ?: stringResource(R.string.no_eta),
-                                    color = palette.sub,
-                                    fontSize = 12.sp,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.End,
-                                )
-                            }
-                        }
-                        else -> Text(
-                            stringResource(R.string.no_eta),
-                            color = palette.sub,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.End,
+                // Following departures ride in the sub line instead of
+                // a separate chips row; two lines are always reserved
+                // so a long stop name wraps in full and the row height
+                // stays put while ETAs load.
+                val following = etas.drop(1).take(2).map { eta ->
+                    etaLabelFor(
+                        eta.etaMillis,
+                        rememberMinutesUntil(eta.etaMillis),
+                        etaFormat,
+                        annotateScheduled,
+                        eta.remark(lang),
+                    )
+                }
+                val subParts = buildList {
+                    add(companyNames(route))
+                    if (!stopName.isNullOrBlank()) add(stopName)
+                    val fareParts = listOfNotNull(
+                        route.fareAt(seq)?.let { "$$it" },
+                        route.holidayFareAt(seq)?.let { "$$it" },
+                        route.joyYouFareAt(seq)?.let { "$$it" },
+                    )
+                    if (fareParts.isNotEmpty()) {
+                        add(fareParts.joinToString(", "))
+                    }
+                    if (following.isNotEmpty()) {
+                        add(
+                            stringResource(
+                                R.string.fav_following,
+                                following.joinToString(" · "),
+                            ),
                         )
                     }
                 }
+                Row(
+                    modifier = Modifier.padding(top = 3.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    CompanyDot(
+                        route.co.firstOrNull().orEmpty(),
+                        modifier = Modifier.padding(top = 5.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        subParts.joinToString(" · "),
+                        color = palette.sub,
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.height(30.dp),
+                    )
+                }
             }
-            if (etaState is EtaState.Loading) {
-                // Reserve the following-departures area (divider +
-                // chips) while loading, so the card does not grow
-                // and push the cards below it when ETAs land.
-                Spacer(Modifier.height(47.dp))
-            }
-            if (etas.size > 1) {
-                Spacer(Modifier.height(10.dp))
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(palette.line),
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    etas.take(3).forEachIndexed { index, eta ->
-                        val minutes = rememberMinutesUntil(eta.etaMillis)
-                        val formatted = etaLabelFor(
-                            eta.etaMillis, minutes, etaFormat,
-                            annotateScheduled, eta.remark(lang),
-                        )
-                        val label = if (index == 0) {
-                            "${stringResource(R.string.next_bus)} $formatted"
-                        } else {
-                            formatted
-                        }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (index == 0) palette.accentSoft else palette.bg)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                        ) {
+            Spacer(Modifier.width(8.dp))
+            Column(
+                modifier = Modifier.width(64.dp),
+                horizontalAlignment = Alignment.End,
+            ) {
+                when (etaState) {
+                    is EtaState.Loading -> CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        color = palette.accent,
+                        strokeWidth = 2.dp,
+                    )
+                    is EtaState.Loaded -> {
+                        if (firstMinutes != null) {
+                            val urgent = firstMinutes <= 3
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (urgent) {
+                                    BreathingDot(palette.accent)
+                                    Spacer(Modifier.width(5.dp))
+                                }
+                                if (firstMinutes <= 0) {
+                                    Text(
+                                        stringResource(R.string.arriving),
+                                        color = palette.accent,
+                                        fontSize = 16.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1,
+                                    )
+                                } else {
+                                    AnimatedEtaNumber(
+                                        value = firstMinutes,
+                                        color = if (urgent) {
+                                            palette.accent
+                                        } else {
+                                            palette.ink
+                                        },
+                                        fontSize = if (urgent) 26.sp else 24.sp,
+                                    )
+                                    Spacer(Modifier.width(2.dp))
+                                    Text(
+                                        stringResource(R.string.min_unit),
+                                        color = palette.sub,
+                                        fontSize = 11.sp,
+                                    )
+                                }
+                            }
                             Text(
-                                label,
-                                color = if (index == 0) palette.accent else palette.sub,
+                                etaClockLabel(firstEta?.etaMillis),
+                                color = palette.sub,
+                                fontSize = 11.sp,
+                                modifier = Modifier.padding(top = 1.dp),
+                            )
+                        } else {
+                            Text(
+                                etas.firstOrNull()?.remark(lang)
+                                    ?.ifBlank { stringResource(R.string.no_eta) }
+                                    ?: stringResource(R.string.no_eta),
+                                color = palette.sub,
                                 fontSize = 12.sp,
-                                fontWeight = if (index == 0) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 2,
+                                textAlign = TextAlign.End,
                             )
                         }
                     }
+                    else -> Text(
+                        stringResource(R.string.no_eta),
+                        color = palette.sub,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.End,
+                    )
                 }
             }
         }
@@ -465,6 +475,7 @@ fun FilterChip(
     label: String,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
@@ -484,17 +495,17 @@ fun FilterChip(
     )
     Box(
         modifier = modifier
-            .height(36.dp)
+            .height(if (compact) 28.dp else 34.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(background)
             .pressScaleClickable { onClick() }
-            .padding(horizontal = 13.dp),
+            .padding(horizontal = if (compact) 10.dp else 13.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             color = foreground,
-            fontSize = 13.sp,
+            fontSize = if (compact) 12.sp else 13.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             softWrap = false,

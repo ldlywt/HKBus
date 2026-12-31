@@ -222,7 +222,7 @@ fun ShimmerBox(
     )
 }
 
-/** Three skeleton route cards, mirroring the RouteCard layout. */
+/** Three skeleton route rows, mirroring the compact RouteCard. */
 @Composable
 fun SkeletonRouteCards() {
     val palette = LocalPalette.current
@@ -232,57 +232,47 @@ fun SkeletonRouteCards() {
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 10.dp)
+                        .padding(bottom = 8.dp)
+                        .height(78.dp)
                         .shadow(
                             elevation = 0.5.dp,
-                            shape = RoundedCornerShape(20.dp),
+                            shape = RoundedCornerShape(16.dp),
                             clip = false,
                         )
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(16.dp))
                         .background(palette.card)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
                 ) {
-                    Column {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ShimmerBox(
+                            Modifier.size(width = 56.dp, height = 38.dp),
+                            shape = RoundedCornerShape(10.dp),
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
                             ShimmerBox(
-                                Modifier.size(width = 64.dp, height = 44.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                Modifier
+                                    .fillMaxWidth(0.62f)
+                                    .height(15.dp),
                             )
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                ShimmerBox(
-                                    Modifier
-                                        .fillMaxWidth(0.72f)
-                                        .height(16.dp),
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                ShimmerBox(
-                                    Modifier
-                                        .fillMaxWidth(0.48f)
-                                        .height(12.dp),
-                                )
-                            }
-                            Spacer(Modifier.width(12.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                ShimmerBox(Modifier.size(width = 34.dp, height = 28.dp))
-                                Spacer(Modifier.height(6.dp))
-                                ShimmerBox(Modifier.size(width = 24.dp, height = 11.dp))
-                            }
+                            Spacer(Modifier.height(7.dp))
+                            ShimmerBox(
+                                Modifier
+                                    .fillMaxWidth(0.85f)
+                                    .height(11.dp),
+                            )
+                            Spacer(Modifier.height(5.dp))
+                            ShimmerBox(
+                                Modifier
+                                    .fillMaxWidth(0.5f)
+                                    .height(11.dp),
+                            )
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ShimmerBox(
-                                Modifier.size(width = 76.dp, height = 24.dp),
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            ShimmerBox(
-                                Modifier.size(width = 56.dp, height = 24.dp),
-                                shape = RoundedCornerShape(10.dp),
-                            )
-                            ShimmerBox(
-                                Modifier.size(width = 56.dp, height = 24.dp),
-                                shape = RoundedCornerShape(10.dp),
-                            )
+                        Spacer(Modifier.width(12.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            ShimmerBox(Modifier.size(width = 40.dp, height = 24.dp))
+                            Spacer(Modifier.height(5.dp))
+                            ShimmerBox(Modifier.size(width = 30.dp, height = 11.dp))
                         }
                     }
                 }

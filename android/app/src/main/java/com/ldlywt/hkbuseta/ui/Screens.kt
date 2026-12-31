@@ -406,61 +406,71 @@ fun HomeScreen(
     ) {
         if (weather.isNotEmpty()) {
             item {
-                AppCard(modifier = Modifier.fillMaxWidth()) {
-                    Column {
+                AppCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp, vertical = 9.dp,
+                    ),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             "⚠ ${stringResource(R.string.weather_warnings)}",
                             color = palette.accent,
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
+                            maxLines = 1,
                         )
-                        weather.forEach { warning ->
-                            Text(
-                                warning.name,
-                                color = palette.ink,
-                                fontSize = 14.sp,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            weather.joinToString(" · ") { it.name },
+                            color = palette.ink,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
             }
         }
         if (appNotices.isNotEmpty()) {
             item {
+                // One-line notice bar: label + title (ellipsised) +
+                // view-all, instead of a tall two-line card.
                 AppCard(
                     modifier = Modifier.fillMaxWidth(),
                     onClick = onOpenNotices,
+                    contentPadding = PaddingValues(
+                        horizontal = 12.dp, vertical = 9.dp,
+                    ),
                 ) {
-                    Column {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(
-                                stringResource(R.string.app_notices),
-                                color = palette.ink,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                stringResource(R.string.view_all),
-                                color = palette.accent,
-                                fontSize = 12.sp,
-                            )
-                        }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.app_notices),
+                            color = palette.ink,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                        )
+                        Spacer(Modifier.width(8.dp))
                         Text(
                             appNotices.first().title,
                             color = palette.sub,
-                            fontSize = 13.sp,
-                            maxLines = 2,
+                            fontSize = 12.sp,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            stringResource(R.string.view_all),
+                            color = palette.accent,
+                            fontSize = 12.sp,
+                            maxLines = 1,
                         )
                     }
                 }
-                Spacer(Modifier.height(6.dp))
             }
         }
         // Favorite buses: below the notices, above nearby. Renders
@@ -476,16 +486,25 @@ fun HomeScreen(
             onOpenStop = onOpenStop,
         )
         item {
-            SectionTitle(stringResource(R.string.settings_range))
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Text(
+                    stringResource(R.string.settings_range),
+                    color = palette.sub,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                )
                 listOf(100, 200, 400).forEach { range ->
                     FilterChip(
                         label = "$range m",
                         selected = settings.searchRange == range,
                         modifier = Modifier.weight(1f),
+                        compact = true,
                         onClick = { vm.setSearchRange(range) },
                     )
                 }
@@ -497,10 +516,10 @@ fun HomeScreen(
                     },
                     selected = settings.searchRange !in listOf(100, 200, 400),
                     modifier = Modifier.weight(1f),
+                    compact = true,
                     onClick = { showCustomRange = true },
                 )
             }
-            Spacer(Modifier.height(10.dp))
         }
         if (location == null) {
             item {
@@ -552,23 +571,26 @@ fun HomeScreen(
         if (nearbyGrouped.isNotEmpty()) {
             item(key = "nearby-sort") {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     FilterChip(
                         label = stringResource(R.string.fav_sort_time),
                         selected = sortByTime,
                         modifier = Modifier.weight(1f),
+                        compact = true,
                         onClick = { vm.setNearbySortByTime(true) },
                     )
                     FilterChip(
                         label = stringResource(R.string.nearby_sort_distance),
                         selected = !sortByTime,
                         modifier = Modifier.weight(1f),
+                        compact = true,
                         onClick = { vm.setNearbySortByTime(false) },
                     )
                 }
-                Spacer(Modifier.height(4.dp))
             }
         }
         if (recommended.isNotEmpty()) {
@@ -1079,15 +1101,16 @@ fun StopRow(
     AppCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(bottom = 10.dp),
+            .padding(bottom = 8.dp),
         onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 AppIcons.Pin,
                 contentDescription = null,
                 tint = palette.accent,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -1103,7 +1126,7 @@ fun StopRow(
                     stringResource(R.string.routes_count, routeCount),
                     color = palette.sub,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 2.dp),
+                    modifier = Modifier.padding(top = 1.dp),
                 )
             }
             if (etaText != null) {

@@ -154,7 +154,7 @@
     <string name="fav_updated_just_now">Updated just now</string>
     <string name="fav_updated_seconds">Updated %1$ds ago</string>
     <string name="fav_updated_minutes">Updated %1$d min ago</string>
-    <string name="fav_group_count">%1$d stops · %2$d directions</string>
+    <string name="fav_group_count_short">%1$d stops · %2$d dirs</string>
     <string name="donate_title">Support the author</string>
     <string name="donate_entry_sub">Ko-fi / WeChat Pay / Alipay · completely voluntary</string>
     <string name="donate_body">HKBus is free and open source, and every feature stays free. If it helps your daily trips, you can buy the author a coffee — completely voluntary, and thank you either way.</string>
